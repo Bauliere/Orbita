@@ -9,8 +9,63 @@ if(/Android/i.test(navigator.userAgent)){
  $('#get span').textContent=L.openIn
  $('#backup').hidden=false
 }
-$('#language').value=locale
-$('#language').onchange=e=>{const u=new URL(location.href);u.searchParams.set('lang',e.target.value);location.href=u}
+const es=locale==='es'
+$('#sub').textContent=es?'Un cielo distinto cada mañana. Gira los astros con el dedo y descubre los 22 destinos de tu observatorio.':'A different sky each morning. Spin each world with a touch and discover all 22 destinations in your observatory.'
+$('#how span').textContent=$('#guide h2').textContent=es?'Cómo explorar':'How to explore'
+$('#instructions').textContent=es?'Elige un astro o un fenómeno en los selectores. Abre el atlas para fijar un destino, repetir la llegada o consultar la bitácora. Las simulaciones no cuentan como avistamientos.':'Choose a destination or a phenomenon below. Open the atlas to pin a world, replay its arrival or read the logbook. Simulations do not count as sightings.'
+$('#how').onclick=()=>{$('#guide').showModal();$('#guide').scrollTop=0}
+for(const b of all('.close')){
+ b.setAttribute('aria-label',es?'Cerrar':'Close')
+ b.onclick=()=>b.closest('dialog').close()
+}
+for(const dialog of all('dialog'))dialog.onclick=e=>{
+ if(e.target!==dialog)return
+ const r=dialog.getBoundingClientRect()
+ if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()
+}
+for(const b of all('.language button')){
+ b.setAttribute('aria-pressed',b.lang===locale)
+ b.onclick=()=>{const u=new URL(location.href);u.searchParams.set('lang',b.lang);location.href=u}
+}
+function pixelTitle(){
+ const cv=$('#logo'),ctx=cv.getContext('2d')
+ $('h1').setAttribute('aria-label',L.title)
+ const glyphs=[
+ [62,99,99,99,99,99,62],[126,99,99,126,108,102,99],[126,99,99,126,99,99,126],[63,12,12,12,12,12,63],[255,24,24,24,24,24,24],[28,54,99,99,127,99,99]]
+ const cells=[]
+ let x=0
+ glyphs.forEach((rows,i)=>{
+   const w=[7,7,7,6,8,7][i]
+   rows.forEach((v,y)=>{for(let j=0;j<w;j++)if(v&(1<<(w-1-j)))cells.push([x+j,y+3])})
+   x+=w+1
+ })
+ if(es)cells.push([4,0],[5,0],[3,1],[4,1])
+ cv.height=es?13:11
+ if(!es)ctx.translate(0,-2)
+ for(const [dx,dy,h,tint] of [[1,2,1,'#0e1028'],[0,1,2,'#0e1028'],[0,1,1,'#ac6573'],[0,0,1,'#fff0cf']]){
+   for(const [u,v] of cells){
+    ctx.fillStyle=dy===0&&v>=8?'#ffc581':dy===0&&v===7?'#ffdf9a':tint
+    ctx.fillRect(u+dx,v+dy,1,h)
+   }
+ }
+}
+pixelTitle()
+const atlasDialog=$('#explore')
+function openAtlas(){setTab(0);atlasDialog.showModal();atlasDialog.scrollTop=0}
+$('#browse').onclick=openAtlas
+$('#destination').setAttribute('aria-label',es?'Destino':'Destination')
+$('#effect').setAttribute('aria-label',L.events)
+$('#effect').add(new Option(L.events,'-1'))
+L.labels.forEach((label,i)=>$('#effect').add(new Option(label,i)))
+L.names.forEach((label,i)=>$('#destination').add(new Option(label,i)))
+$('#destination').onchange=e=>pick(+e.target.value)
+$('#effect').onchange=e=>{if(+e.target.value>=0)play(+e.target.value,true);e.target.value='-1'}
+for(const i of [3,8,16,17,15]){
+ const el=document.createElement('button'),im=new Image()
+ el.title=L.names[i];el.dataset.index=i
+ im.src='data:image/png;base64,'+DATA.thumbs[i];im.alt=el.title;el.append(im)
+ el.onclick=()=>pick(i);$('#looks').append(el)
+}
 const key='bauliere.orbita.05'
 const ids=DATA.cards.map((_,i)=>i)
 const pad=n=>String(n).padStart(2,'0'), day=d=>Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000-(d.getHours()<5?1:0)
@@ -23,21 +78,19 @@ try{const old=JSON.parse(localStorage.getItem(key));if(old&&ids.includes(old.rou
 function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch{}}
 const sky=$('#sky'),text=$('#title'),motion=matchMedia('(prefers-reduced-motion: reduce)')
 let id=3,tab=0,last=0,angle=0,pitch=0,spin=0,arrival=0,elapsed=0,eventId=-1,phase=0,demo=false,delay=13,draw,failed=false,impulse=0,drag=null,tipUntil=0
-let simulated=null
 const dateText=d=>[pad(d.getDate()),pad(d.getMonth()+1),pad(d.getFullYear()%100)].join('/')
-function nextDay(test){
+function nextDay(){
  if(state.pin>=0)return
  if(!state.queue.length){
    state.queue=shuffle(ids.slice());state.cycles++
    if(state.queue[0]===state.route)state.queue.push(state.queue.shift())
  }
  state.route=state.queue.shift();state.pick=-1
- if(test)simulated=true
  change(state.route)
 }
 function checkDate(){
  const today=day(new Date())
- if(today!==state.date){state.date=today;simulated=null;if(state.pin<0)nextDay(false);save()}
+ if(today!==state.date){state.date=today;if(state.pin<0)nextDay();save()}
 }
 function logbook(){
  const box=$('#log');box.replaceChildren()
@@ -55,15 +108,16 @@ function logbook(){
 function setTab(n){
  tab=n;['atlas','events','log'].forEach((name,i)=>{$('#'+name).hidden=i!==n;all('nav button')[i].setAttribute('aria-pressed',i===n)})
  $('#desc').textContent=[L.guide,locale==='es'?'Elige un fenómeno para simularlo. La bitácora solo registra los que aparecen por sí solos.':'Pick a phenomenon to simulate it. Only spontaneous sightings go in the logbook.',L.data][n]
+ $('#details').hidden=n!==0
  if(n===2)logbook()
 }
-function intoView(){if(innerWidth<=790&&$('.tile').getBoundingClientRect().top<0)$('.tile').scrollIntoView({block:'start'})}
+function intoView(){atlasDialog.close();if(innerWidth<=800&&$('.tile').getBoundingClientRect().top<0)$('.machine').scrollIntoView({block:'start'})}
 function pick(i){state.pin=-1;state.pick=i;change(i);intoView()}
 function refresh(){
  const card=DATA.cards[id],name=L.names[id],line=state.cycles%2?L.alt[id]:L.cap[id]
  $('#counter span').textContent=pad(id+1)+' / 22'
  $('#counter').title=L.touch
- $('h1').textContent=$('#title strong').textContent=name
+ $('#name').textContent=$('#title strong').textContent=name
  $('#title strong').className=name.length>12?'long':''
  $('#title span').textContent=line
  $('#fact').textContent=state.cycles%2?L.cap[id]:L.alt[id]
@@ -79,16 +133,18 @@ function refresh(){
   $('#diam').append('ø '+card.diam+' · '+L.earth+' × '+ratio.toLocaleString(locale,{maximumFractionDigits:2}))
  }
  $('#pin span').textContent=state.pin>=0?L.unpin:L.pin
- $('#nd').disabled=state.pin>=0;$('#nd').style.opacity=state.pin>=0?.4:1
+ $('#nd').title=state.pin>=0?L.unpin:L.next
  $('#resume').hidden=state.pin<0&&state.pick<0
- $('#lit').textContent=state.pin>=0?L.pinned:simulated?L.fake:L.month
+ $('#destination').value=String(id)
+ $('#nd span').textContent=state.pin>=0?L.unpin:L.next
+ all('#looks button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.index===id))
  all('#atlas button').forEach((b,i)=>b.setAttribute('aria-pressed',i===id))
  if(tab===2)logbook()
  notice()
 }
 function notice(){
  if(performance.now()<tipUntil)return
- $('#stat').textContent=failed?L.lite:eventId>=0?(demo?L.fake+' · ':'')+L.labels[eventId]:L.info
+ $('#stat').textContent=failed?L.lite:eventId>=0?L.labels[eventId].toUpperCase():'OMA · '+L.names[id].toUpperCase()
  all('#events button').forEach((b,i)=>b.setAttribute('aria-pressed',eventId===i))
 }
 function change(i){
@@ -110,13 +166,13 @@ L.labels.forEach((label,i)=>{
  b.append(label);b.onclick=()=>play(i,true);$('#events').append(b)
 })
 all('nav button').forEach((b,i)=>b.onclick=()=>setTab(i))
-$('#counter').onclick=()=>{setTab(0);$('#side').scrollIntoView({block:'nearest'})}
-$('#nd').onclick=()=>{nextDay(true);intoView()}
+$('#counter').onclick=openAtlas
+$('#nd').onclick=()=>{if(state.pin>=0){$('#pin').click();return}nextDay();intoView()}
 $('#resume').onclick=()=>{state.pin=state.pick=-1;change(state.route);intoView()}
-$('#prev').onclick=()=>pick((id+21)%22)
-$('#next').onclick=()=>pick((id+1)%22)
-$('#replay').onclick=()=>{change(id);arrival=0}
-$('#pin').onclick=()=>{if(state.pin>=0){state.pick=state.pin;state.pin=-1}else state.pin=id;save();refresh()}
+
+
+$('#replay').onclick=()=>{change(id);arrival=0;intoView()}
+$('#pin').onclick=()=>{if(state.pin>=0){state.pick=state.pin;state.pin=-1}else state.pin=id;save();refresh();intoView()}
 sky.onpointerdown=e=>{if(!e.isPrimary)return;sky.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,at:performance.now(),dist:0};spin=0;impulse=1}
 sky.onpointermove=e=>{
  if(!drag||!e.isPrimary)return
@@ -154,7 +210,7 @@ let visible=true
 new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;last=0}).observe(sky)
 function frame(at){
  requestAnimationFrame(frame)
- if(document.hidden||!visible||(!draw&&!failed)){last=0;return}
+ if(document.hidden||!visible||atlasDialog.open||$('#guide').open||(!draw&&!failed)){last=0;return}
  if(last&&at-last<(drag||Math.abs(spin)>.2||arrival<5||eventId>=0?32:78))return
  const dt=last?Math.min(.12,(at-last)/1000):0;last=at
  if(tipUntil&&at>=tipUntil){tipUntil=0;notice()}

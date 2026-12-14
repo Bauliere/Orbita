@@ -58,7 +58,7 @@ def web():
     binary=(ROOT/'widgets/bauliere/orbita/widget.owl').read_bytes()
     payload=base64.urlsafe_b64encode(zlib.compress(binary,9,wbits=-15)).decode().rstrip('=')
     script+="const INTENT='intent://simonschubert.github.io/omarchy-widgets/w#Intent;scheme=https;package=dev.omalauncher;S.widget=owl1."+payload+";end';\n"
-    page=read('web.html').replace('/*BUILD*/',script+read('webgl.js')+'\n'+read('app.js'))
+    page=read('web.html').replace('/*BUILD*/',script+read('backdrop.js')+'\n'+read('webgl.js')+'\n'+read('app.js'))
     (ROOT/'docs/index.html').write_text(page,encoding='utf-8',newline='\n')
 if __name__=='__main__':
     if (P/'widget.template').exists(): owl()
