@@ -132,12 +132,14 @@
       "Milky Way",
       "Orion",
       "Helix",
-      "Pillars of Creation",
+      "Lagoon",
       "Spiral galaxy",
       "Star cluster",
       "Deep space",
       "Violet veil",
-      "Copper dust"
+      "Copper dust",
+      "Sombrero Galaxy",
+      "Emerald Bubble"
     ],
     "backdrop": "Skies",
     "objects": "Destinations",
@@ -226,12 +228,14 @@
       "Vía Láctea",
       "Orión",
       "Hélice",
-      "Pilares de la Creación",
+      "Laguna",
       "Galaxia espiral",
       "Cúmulo estelar",
       "Espacio profundo",
       "Velo violeta",
-      "Polvo de cobre"
+      "Polvo de cobre",
+      "Galaxia del Sombrero",
+      "Burbuja esmeralda"
     ],
     "backdrop": "Fondos",
     "objects": "Destinos",

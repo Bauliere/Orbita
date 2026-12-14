@@ -4,7 +4,7 @@ const fs=require('node:fs'),p=require('node:path'),z=require('node:zlib')
 const widget=fs.readFileSync('widgets/bauliere/orbita/widget.owl')
 const permitted=JSON.parse(fs.readFileSync('src/phenomena.json','utf8'))
 const cards=JSON.parse(fs.readFileSync('src/catalog.json','utf8'))
-const total=25,eventCount=17,skyCount=10
+const total=25,eventCount=17,skyCount=12
 const sorted=items=>[...items].sort((a,b)=>a-b)
 const file=pathToFileURL(p.resolve('docs/index.html')).href
 const capture=process.argv.includes('--capture')
@@ -140,7 +140,7 @@ async function main(){
    assert.equal(await t.evaluate(()=>document.documentElement.scrollWidth),340)
    await t.close()
   }
-  console.log('Passed: Android payload round trip, locales, 25 destinations, pin, cycle, 17 restricted events, 10 skies, random pair, log, mobile width.')
+  console.log('Passed: Android payload round trip, locales, 25 destinations, pin, cycle, 17 restricted events, 12 skies, random pair, log, mobile width.')
  }finally{await browser.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1})

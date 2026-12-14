@@ -1,0 +1,117 @@
+{
+  "catppuccin-latte": [
+    "#eff1f5",
+    "#1e66f5",
+    "#4c4f69"
+  ],
+  "catppuccin": [
+    "#1e1e2e",
+    "#89b4fa",
+    "#cdd6f4"
+  ],
+  "ethereal": [
+    "#060B1E",
+    "#7d82d9",
+    "#ffcead"
+  ],
+  "everforest": [
+    "#2d353b",
+    "#7fbbb3",
+    "#d3c6aa"
+  ],
+  "flexoki-light": [
+    "#FFFCF0",
+    "#205EA6",
+    "#100F0F"
+  ],
+  "gruvbox": [
+    "#282828",
+    "#7daea3",
+    "#d4be98"
+  ],
+  "hackerman": [
+    "#0B0C16",
+    "#82FB9C",
+    "#ddf7ff"
+  ],
+  "jade-horse": [
+    "#142620",
+    "#8bcbb1",
+    "#dfede5"
+  ],
+  "kanagawa": [
+    "#1f1f28",
+    "#dcd7ba",
+    "#dcd7ba"
+  ],
+  "last-horizon": [
+    "#0c0b0c",
+    "#b59790",
+    "#FAFCFB"
+  ],
+  "lumon": [
+    "#16242d",
+    "#8bc9eb",
+    "#d6e2ee"
+  ],
+  "lupine": [
+    "#fafafa",
+    "#3264eb",
+    "#212121"
+  ],
+  "matte-black": [
+    "#121212",
+    "#e68e0d",
+    "#bebebe"
+  ],
+  "miasma": [
+    "#222222",
+    "#78824b",
+    "#c2c2b0"
+  ],
+  "nord": [
+    "#2e3440",
+    "#81a1c1",
+    "#d8dee9"
+  ],
+  "retro-82": [
+    "#05182e",
+    "#faa968",
+    "#f6dcac"
+  ],
+  "ristretto": [
+    "#2c2525",
+    "#f38d70",
+    "#e6d9db"
+  ],
+  "rose-pine": [
+    "#faf4ed",
+    "#56949f",
+    "#575279"
+  ],
+  "solitude": [
+    "#101315",
+    "#798186",
+    "#cacccc"
+  ],
+  "starship": [
+    "#1c1c1e",
+    "#ff9f0a",
+    "#f5f5f7"
+  ],
+  "tokyo-night": [
+    "#1a1b26",
+    "#7aa2f7",
+    "#a9b1d6"
+  ],
+  "vantablack": [
+    "#000000",
+    "#8d8d8d",
+    "#ffffff"
+  ],
+  "white": [
+    "#ffffff",
+    "#6e6e6e",
+    "#000000"
+  ]
+}

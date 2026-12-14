@@ -21,7 +21,7 @@ WIDGET = HERE.parent / "widgets/bauliere/orbita/widget.owl"
 CATALOG = HERE.parent / "src/catalog.json"
 DATA = json.loads((HERE.parent / "src/data.json").read_text("utf8"))
 EVENTS = json.loads((HERE.parent / "src/phenomena.json").read_text("utf8"))
-COUNT, EARTH, TYPES, SKIES = 25, 3, 17, 10
+COUNT, EARTH, TYPES, SKIES = 25, 3, 17, 12
 DAY = 86400
 
 

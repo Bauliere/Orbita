@@ -14,7 +14,7 @@ cat=json.loads(read('catalog.json'))
 N=len(cat)
 data['event']=json.loads(read('phenomena.json'))
 B=len(data['en']['skies'])
-assert B==len(data['es']['skies'])==10 and len(data['homeSky'])==N and all(0<=i<B for i in data['homeSky'])
+assert B==len(data['es']['skies'])==12 and len(data['homeSky'])==N and all(0<=i<B for i in data['homeSky'])
 assert len(data['es']['labels'])==len(data['en']['labels'])==17
 assert set(sum(data['event'],[]))==set(range(17))
 # First entry is the signature. The final two are the rare sightings.
@@ -81,10 +81,10 @@ def owl():
     diam=[int(row['diam'].split('km')[0].replace(' ', '') or 0) for row in cat]
     constants=''.join('  let '+key+' = '+js(a)+'\n' for key,a in [('radii',data['r']),('rates',data['spin']),('permitted',data['event']),('homeSky',data['homeSky']),('diameters',diam)])
     license='\n'.join(('  // '+line).rstrip() for line in read('../LICENSE').splitlines())
-    desc='Explore 25 destinations in pixel art, including three nebulae. Tap the counter to choose a sky or shuffle the view. Includes local time, weather and a logbook.'
+    desc='Spin Saturn, watch auroras on Earth or visit the Pillars of Creation. Discover a new view each day with 25 destinations, 12 skies, a logbook and shortcuts to your clock, weather and calendar.'
     source=read('widget.template').replace('@STRINGS@',strings).replace('@ASSETS@',pics).replace('@SHADER@',shader).replace('@CONSTANTS@',constants).replace('@LICENSE@',license).replace('@DESC@',desc).replace('@DIGITS@',read('digits.txt').strip())
     (ROOT/'widgets/bauliere/orbita/widget.owl').write_text(source,encoding='utf-8',newline='\n')
-    tr={'widgets':{'bauliere/orbita':{'description':'Explora 25 destinos en pixel art, incluidas tres nebulosas. Toca el contador para elegir o mezclar fondos. Incluye hora local, clima y bitácora.','source':{'description':desc}}}}
+    tr={'widgets':{'bauliere/orbita':{'description':'Gira Saturno, observa auroras en la Tierra o visita los Pilares de la Creación. Explora 25 destinos y 12 fondos con viaje diario, bitácora y accesos al reloj, clima y calendario.','source':{'description':desc}}}}
     (ROOT/'i18n/es.json').write_text(json.dumps(tr,ensure_ascii=False,indent=2)+'\n',encoding='utf-8',newline='\n')
 def web():
     pack={'en':words('en'),'es':words('es'),'cards':cat,'thumbs':assets,'backs':backs,'homeSky':data['homeSky'],**{key:data[key] for key in ['r','spin','event']}}

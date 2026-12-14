@@ -2,7 +2,7 @@ widget "Orbita" {
   // Instagram @Bauliere_ · github.com/Bauliere/Orbita
   // Based on Globe by @tuchnyak. Earth map: Natural Earth, NASA Blue Marble and city lights.
 @LICENSE@
-  meta { owl: 24; description: "@DESC@"; license: "MIT"; version: "0.6.0"; category: "fun" }
+  meta { owl: 24; description: "@DESC@"; license: "MIT"; version: "0.7.0"; category: "fun" }
   size: 3x3
   minSize: 2x2
   padding: 0
@@ -99,7 +99,7 @@ widget "Orbita" {
       waitFor = 13
     }
     if now > 0 && mixSkies && (skyOwner != id || skyDay != dayKey || rollSky < 0) {
-      rollSky = first(shuffle(range(10).filter(j => j != sky)))
+      rollSky = first(shuffle(range(len(backs)).filter(j => j != sky)))
       skyOwner = id
       skyDay = dayKey
     }
@@ -334,7 +334,7 @@ widget "Orbita" {
               padding: [4,12]
               fontSize: 13
               onTap: {
-                rollSky = first(shuffle(range(10).filter(j => j != sky)))
+                rollSky = first(shuffle(range(len(backs)).filter(j => j != sky)))
                 picked = first(shuffle(range(25).filter(j => j != id)))
                 pinned = -1
                 mixSkies = true
@@ -363,7 +363,7 @@ widget "Orbita" {
                 padding: [4,10]
                 onTap: {
                   if !mixSkies {
-                    rollSky = first(shuffle(range(10).filter(j => j != sky)))
+                    rollSky = first(shuffle(range(len(backs)).filter(j => j != sky)))
                     skyOwner = id
                     skyDay = dayKey
                   }
@@ -382,7 +382,7 @@ widget "Orbita" {
               columns: (screenWidth ?? 360) >= 520 ? 4 : 2
               gap: 6
               fill: width
-              for j in range(10) key j {
+              for j in range(len(backs)) key j {
                 Column {
                   align: center
                   fill: width
