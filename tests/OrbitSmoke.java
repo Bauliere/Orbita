@@ -12,7 +12,8 @@ public final class OrbitSmoke implements Host {
     private static final Json JSON = Json.INSTANCE;
     private static final Value NONE = Null.INSTANCE;
     private static final List<String> WATCH = List.of(
-        "dayKey", "id", "bodyName", "pinned", "picked", "arrival", "visited", "seenEvents");
+        "dayKey", "id", "bodyName", "pinned", "picked", "arrival", "visited", "seenEvents",
+        "allowed", "skyTab", "sky", "mixSkies", "mySkies", "kind", "fake");
     private final Program program;
     private final Env root = Env.Companion.root(this);
     private final Budget budget = System.getProperty("orbit.steps") == null
@@ -50,7 +51,7 @@ public final class OrbitSmoke implements Host {
         if (program.getTriggers().stream().noneMatch(t -> t.getKind() == TriggerKind.FRAME))
             throw new AssertionError("Expected an every frame action");
         for (String name : WATCH) slot(name);
-        for (String name : List.of("pinned", "picked", "visited", "seenEvents")) {
+        for (String name : List.of("pinned", "picked", "visited", "seenEvents", "mySkies", "mixSkies")) {
             if (!(global(name) instanceof Global.State s) || !s.getPersist())
                 throw new AssertionError("Expected persistent state: " + name);
         }
@@ -195,7 +196,7 @@ public final class OrbitSmoke implements Host {
             watch.put("texts", new Lst(texts));
             watch.put("calls", new Lst(calls));
             watch.put("taps", number(taps.size()));
-            for (String name : List.of("panel", "kind", "fake", "tempLabel", "timeLabel", "dateLabel"))
+            for (String name : List.of("panel", "tempLabel", "timeLabel", "dateLabel"))
                 watch.put(name, budget.run(() -> read(slot(name))));
         } else if (!calls.isEmpty()) throw new AssertionError("Unexpected host action on frame");
         for (String name : WATCH) watch.put(name, budget.run(() -> read(slot(name))));

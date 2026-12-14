@@ -1,4 +1,5 @@
 uniform shader world;
+uniform float skyId;
 uniform float4 scene; // id, nominal radius, camera longitude, camera latitude
 uniform float4 timing; // visible time, title clock, phenomenon, phase
 uniform float4 solar; // longitude, declination, lunar phase, local night

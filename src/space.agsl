@@ -11,47 +11,9 @@ float3 spSunlet(float2 p, float r, float3 tint) {
 }
 
 // Coordinates are on the virtual pixel grid, with north at +y.
-float3 deepSky(float2 a, float2 c, float t, float id, float d) {
-  float2 p = floor(a) + float2(id * 31.0, id * 13.0);
-  float seed = h21(float2(id,2.0));
-  float band = abs(a.y - a.x*(seed-0.47)*1.5 + 25.0*sin(id*3.1+1.2));
-  float gas = fb(p * float2(0.038,0.053));
-  float dust = max(0.0, 1.0 - band*0.019 + (gas-0.61)*1.75);
-  float3 haze = mix(float3(0.05,0.095,0.19),float3(0.14,0.052,0.20),seed);
-  float3 rgb = float3(0.021,0.031,0.082) + haze*(floor(dust*7.0+d)/7.0);
-  float star = h21(p);
-  if (star > 0.994) {
-    float tint = h21(p+2.5);
-    float tw = sin(t*(0.7+tint*1.5)+tint*77.0);
-    float k = 0.36 + 0.43*h21(p+18.5) + 0.14*tw;
-    rgb = mix(float3(0.54,0.67,1.0),float3(1.0,0.86,0.74),tint)*k;
-  }
-  float2 block = floor(p/25.0);
-  if (h21(block+33.0) > 0.79) {
-    float key = h21(block+8.4);
-    float2 ctr = floor(19.0*float2(key,h21(block+15.8))) + 3.0;
-    float2 off = abs(p-block*25.0-ctr);
-    float md = off.x+off.y;
-    if (md < 0.5) rgb = float3(0.97,0.96,1.0);
-    else if (md < 1.5) rgb += float3(0.44,0.54,0.85)*(0.7+0.28*sin(t*1.7+key*23.0));
-  }
-  // Irregular intervals and an almost horizontal, fading trail.
-  float cycle = t/12.0 + seed;
-  float age = fract(cycle)*12.0;
-  if (age < 1.34) {
-    float pick = h21(float2(floor(cycle),id+3.0));
-    if (pick > 0.22) {
-      float2 dir = float2(pick<0.6?-0.903:0.903,-0.43);
-      float2 delta = a - floor(float2(0.0,4.0+pick*33.0)+dir*(age-0.6)*195.0);
-      float tail = -dot(delta,dir);
-      float crossDist = abs(delta.x*dir.y-delta.y*dir.x);
-      if (tail >= 0.0 && tail < 21.0 && crossDist < 0.65) {
-        float f = 1.0-tail/21.0;
-        rgb += mix(float3(0.31,0.57,1.0),float3(1.0,0.97,0.76),f*f)*f*f;
-      }
-    }
-  }
+float3 localSky(float2 a,float t,float id,float3 rgb) {
   if (id == 7.0) {
+    float gas=fb(a*.042);
     // Europa, with the limb of Jupiter low in the light.
     float2 jj = (a-float2(-93.0,70.0))/60.0;
     float edge = dot(jj,jj);
@@ -223,4 +185,123 @@ float3 rings(float id, float2 q, float t, float d, float3 color) {
   float weight = 1.0-smoothstep(0.015,0.051,arc);
   float3 ice = mix(float3(0.24,0.55,0.61),float3(0.78,1.0,0.96),smoothstep(1.52,1.78,rr));
   return mix(outc,ice,weight*(0.48+0.47*shade));
+}
+
+// The three deep-sky objects use turbulent emission and obscuring dust.
+// Longitude controls the position angle and latitude foreshortens the shell.
+float spKnot(float2 q, float clock) {
+  return 0.55*fb(q+float2(clock,1.1)) + 0.28*fb(turn(q,0.7)*2.6+1.7)
+       + 0.17*fb(turn(q,-0.3)*5.7-float2(0.0,clock));
+}
+
+float3 spSpark(float2 p, float pulse) {
+  float l = length(p);
+  float rays = exp(-l*0.53)*(1.0-smoothstep(0.16,0.81,min(abs(p.x),abs(p.y))));
+  return float3(0.39,0.72,1.0)*pulse*(exp(-l*0.37)+rays*2.1)
+       + float3(1.0,0.94,0.78)*(1.0-smoothstep(0.4,1.6,l));
+}
+
+float3 spM57(float2 q, float t, float grain) {
+  float2 screen = q;
+  q *= float2(0.83,1.11);
+  float rr = max(0.001,length(q));
+  float2 u = q/rr;
+  float flow = 0.032*t;
+  float cloud = spKnot(q*4.6,flow);
+  float rope = spKnot(u*10.0+q*7.0,flow);
+  float filament = fb(q*39.0+u*(flow+2.5*cloud));
+  float r = rr + 0.19*(cloud-.5) + 0.13*(rope-.5) + 0.031*(filament-.5);
+  float shell = smoothstep(0.42,0.77,r)*(1.0-smoothstep(0.80,1.07,r));
+  float lace = abs(r-0.98+0.063*sin(r*29.0+cloud*6.1));
+  float ridges = exp(-lace*24.0) + 0.52*exp(-abs(r-1.07)*44.0);
+  float sparkle = smoothstep(0.32,0.74,rope+0.12*(grain-.5));
+  float3 c = float3(0.036,0.13,0.32)*(1.0-smoothstep(0.52,0.91,r))*(.47+.68*cloud);
+  float3 dye = mix(float3(0.02,0.52,0.94),float3(0.14,1.0,0.72),smoothstep(.49,.77,r));
+  c += dye * shell * (0.43+0.55*sparkle+0.18*filament);
+  c += float3(1.0,0.68,0.27)*exp(-abs(r-.86)*24.0)*(.22+cloud);
+  c += float3(1.0,0.15,0.05)*(0.95*ridges+0.43*exp(-abs(r-.97)*7.3))*(.35+1.23*sparkle);
+  c += float3(0.99,0.41,0.10)*ridges*filament*filament;
+  c += float3(0.87,0.13,0.38)*exp(-abs(r-1.21)*15.0)*sparkle*0.24;
+  return c + spSpark(screen*48.0,0.77+0.18*sin(1.4*t));
+}
+
+// A smoothed union keeps the silhouette continuous where dust columns overlap.
+float spMerge(float a, float b, float softness) {
+  float s = max(softness-abs(a-b),0.0);
+  return min(a,b)-0.25*s*s/softness;
+}
+float spOval(float2 q, float2 center, float2 span, float angle) {
+  return (length(turn(q-center,angle)/span)-1.0)*min(span.x,span.y);
+}
+float3 spB33(float2 p, float t, float grain, float3 sky) {
+  float2 q = p + float2(0.055,0.0);
+  float cloud = spKnot(q*2.8,t*.037);
+  float soot = spKnot(q*6.0,t*.015);
+  float veil = spKnot(float2(q.x+0.25*q.y,q.y)*float2(8.0,2.2),-.035*t);
+  float fuzz = 0.09*(cloud-.5)+0.15*(soot-.5)+0.022*(grain-.5);
+  float base = q.y + .56 + .095*sin(4.2*q.x+.25)+.12*q.x;
+  float head = spOval(q,float2(.03,.31),float2(.34,.28),.31);
+  head = spMerge(head,spOval(q,float2(-.28,.20),float2(.40,.14),-.47),.095);
+  head = spMerge(head,spOval(q,float2(-.57,.044),float2(.125,.14),.56),.035);
+  head = spMerge(head,spOval(q,float2(.026,.562),float2(.074,.171),-.34),.044);
+  head = spMerge(head,spOval(q,float2(.166,.55),float2(.061,.124),.23),.065);
+  float neck = spOval(q,float2(.285,-.19),float2(.271,.658),-.39);
+  float mantle = spOval(q,float2(.475,-.61),float2(.543,.276),.35);
+  float dust = spMerge(spMerge(head,neck,.15),spMerge(mantle,base,.15),.18)+fuzz;
+  float rim = exp(-abs(dust)*17.0);
+  float haze = 1.0-smoothstep(.67,1.31,length(p*float2(.80,.94))+.33*(cloud-.5));
+  float brightness = clamp(.25+.54*veil+.68*cloud-.29*q.y+.18*grain,0.0,1.45);
+  float3 c = mix(float3(.29,.029,.154),float3(.99,.13,.16),cloud);
+  c = c*brightness + float3(.76,.29,.23)*rim + float3(.24,.06,.16)*(soot-.28);
+  float3 shade = mix(float3(.020,.012,.061),float3(.18,.073,.15),smoothstep(.28,.91,soot+.11*cloud));
+  shade += float3(.53,.11,.13)*rim*(.28+.63*cloud);
+  shade += float3(.071,.095,.22)*exp(-abs(dust+.09)*28.0)*veil;
+  c = mix(shade,c,smoothstep(-.012,.025,dust));
+  c += spSpark((q-float2(-.95,.57))*53.0,1.0)*float3(1.0,.69,.66);
+  c += spSpark((q-float2(.87,.07))*65.0,.73);
+  return mix(sky,sky*.14+c,haze);
+}
+
+float3 spM1(float2 q, float t, float grain) {
+  float2 p = q*float2(0.86,1.16);
+  float r = length(p);
+  float wind = spKnot(p*2.7,t*.038);
+  float outer = spKnot(p*8.0,t*.022);
+  float rho = r+0.38*(wind-.5)+0.28*(outer-.5);
+  float shell = 1.0-smoothstep(.75,1.13,rho);
+  float2 shift = float2(wind-.5,outer-.5);
+  float ripple = sin(23.0*rho-1.13*t+1.1*wind);
+  float2 cell = p*(4.7-.085*ripple) + 0.88*shift;
+  float spine = fb(cell+float2(.031*t,0.2));
+  float net = fb(cell*1.68-0.053*t+shift*.51);
+  float web = min(abs(spine-.49),abs(net-.52)+.015);
+  float thread = exp(-web*19.0);
+  float fire = .5 + .32*ripple + .32*grain;
+  float barrier = smoothstep(.25,.69,r);
+  float3 c = mix(float3(.10,.41,.77),float3(.052,.23,.29),barrier)*shell*(.45+.87*outer);
+  c += float3(.16,.38,.52)*(1.0-smoothstep(.13,.78,r))*(.33+.52*wind);
+  c += mix(float3(.84,.14,.053),float3(1.0,.72,.32),thread*fire)
+     * (thread*1.78+.14)*(.20+.87*barrier)*shell;
+  c += float3(.99,.28,.09)*exp(-abs(rho-.97)*23.0)*(.24+fire*thread);
+  float2 core = turn(q,0.87);
+  float arc = abs(length(core*float2(1.0,1.93))-.24-.025*sin(t*.81));
+  c += float3(0.22,0.52,.85)*exp(-arc*51.0);
+  c += float3(0.30,.48,.96)*exp(-abs(core.x+.053*sin(core.y*8.0))*42.0-abs(core.y)*3.8);
+  c *= .38+.62*smoothstep(.06,.35,r);
+  return c + spSpark(q*43.0,.68+.32*cos(t*2.65));
+}
+
+float3 spNebula(float id, float2 b, float r, float t, float3 sky, float yaw, float pitch) {
+  float2 p = b/max(r,1.0);
+  if(dot(p,p)>3.78) return sky;
+  float tilt = id==22.0 ? -0.39 : id==23.0 ? 0.036 : -0.63;
+  float2 q = turn(p,tilt+0.34*sin(yaw)+0.028*sin(t*0.17));
+  q.y *= 1.0+0.18*sin(pitch);
+  q.x += q.y*0.12*sin(pitch);
+  float grain = h21(floor(b)+float2(2.4,8.2));
+  float3 rgb = sky;
+  if(id==22.0) rgb += spM57(q,t,grain);
+  else if(id==23.0) rgb = spB33(q,t,grain,sky);
+  else rgb += spM1(q,t,grain);
+  return min(rgb,float3(1.0));
 }

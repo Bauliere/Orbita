@@ -152,10 +152,10 @@
   {
     "es": "Íride",
     "en": "Íride",
-    "es1": "Ficción · A 456 años luz",
-    "en1": "Fiction · 456 light-years away",
-    "es2": "Ficción · Un océano violeta",
-    "en2": "Fiction · A violet ocean",
+    "es1": "A 456 años luz",
+    "en1": "456 light-years away",
+    "es2": "Un océano violeta",
+    "en2": "A violet ocean",
     "diam": "",
     "ref": ""
   },
@@ -218,5 +218,35 @@
     "en2": "One orbit in 229 days",
     "diam": "108 000 km",
     "ref": "https://science.nasa.gov/exoplanet-catalog/kepler-16b/"
+  },
+  {
+    "es": "Nebulosa del Anillo",
+    "en": "Ring Nebula",
+    "es1": "M57 · Un halo en la Lira",
+    "en1": "M57 · A halo in Lyra",
+    "es2": "Una enana blanca en el centro",
+    "en2": "A white dwarf at its heart",
+    "diam": "",
+    "ref": "https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-57/"
+  },
+  {
+    "es": "Cabeza de Caballo",
+    "en": "Horsehead Nebula",
+    "es1": "Barnard 33 · Sombra en Orión",
+    "en1": "Barnard 33 · A shadow in Orion",
+    "es2": "Una silueta de polvo y gas",
+    "en2": "A silhouette of dust and gas",
+    "diam": "",
+    "ref": "https://science.nasa.gov/asset/hubble/horsehead-nebula-infrared/"
+  },
+  {
+    "es": "Nebulosa del Cangrejo",
+    "en": "Crab Nebula",
+    "es1": "La huella de la supernova 1054",
+    "en1": "Remnant of the 1054 supernova",
+    "es2": "Un púlsar late en su interior",
+    "en2": "A pulsar beats at its heart",
+    "diam": "",
+    "ref": "https://science.nasa.gov/missions/hubble/the-crab-nebula/"
   }
 ]

@@ -75,13 +75,15 @@ void main() {
     gl.deleteProgram(program);
     throw err;
   }
+  const bgLoc=gl.getUniformLocation(program,"skyId");
   const [sizeLoc, sceneLoc, timingLoc, solarLoc, sensorLoc] =
     ["size", "scene", "timing", "solar", "sensor"].map(name => gl.getUniformLocation(program, name));
-  return function draw(scene, timing, solar, sensor) {
+  return function draw(scene, timing, solar, sensor, skyId) {
     const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
     if (!w || !h) return;
     gl.viewport(0, 0, w, h);
     gl.uniform2f(sizeLoc, w, h);
+    gl.uniform1f(bgLoc, skyId);
     gl.uniform4fv(sceneLoc, scene);
     gl.uniform4fv(timingLoc, timing);
     gl.uniform4fv(solarLoc, solar);

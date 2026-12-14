@@ -19,12 +19,37 @@ from tempfile import TemporaryDirectory
 HERE = Path(__file__).resolve().parent
 WIDGET = HERE.parent / "widgets/bauliere/orbita/widget.owl"
 CATALOG = HERE.parent / "src/catalog.json"
-COUNT, EARTH = 22, 3
+DATA = json.loads((HERE.parent / "src/data.json").read_text("utf8"))
+EVENTS = json.loads((HERE.parent / "src/phenomena.json").read_text("utf8"))
+COUNT, EARTH, TYPES, SKIES = 25, 3, 17, 10
 DAY = 86400
 
 
 def utc(month, day, hour):
     return int(datetime(2026, month, day, hour, tzinfo=timezone.utc).timestamp())
+
+
+def check_catalog():
+    assert len(DATA["homeSky"]) == len(EVENTS) == COUNT
+    assert all(i in range(SKIES) for i in DATA["homeSky"])
+    for language in ("en", "es"):
+        assert len(set(DATA[language]["skies"])) == SKIES
+        assert len(set(DATA[language]["labels"])) == TYPES
+    for row in EVENTS:
+        assert 3 <= len(row) == len(set(row)), row
+    assert set().union(*EVENTS) == set(range(TYPES))
+    # Independent host checks guard against assigning a plausible-looking but incompatible effect.
+    for event, hosts in {
+        0: {3, 6, 8, 10, 11},  # auroras
+        3: {5},                 # Martian dust
+        5: {3, 6, 8, 10, 11},  # Voyager
+        12: {3, 5, 6, 8, 10, 11, 12, 15},  # bodies with moons
+        13: {3, 6, 8, 15},     # atmospheric lightning
+        14: {17, 24},          # magnetar and Crab pulsar
+        15: {16},              # accretion
+        16: {22, 23, 24},      # light echoes
+    }.items():
+        assert {i for i, row in enumerate(EVENTS) if event in row} == hosts, event
 
 
 def prepare_ui(add, now):
@@ -44,23 +69,49 @@ def prepare_ui(add, now):
     for i in range(COUNT):
         if i:
             add(("return", i), now, render="screen", tap=1)
-        add(("select", i), now, render="screen", tap=4 + i)
+        add(("select", i), now, render="screen", tap=7 + i)
         add(("view", i), now, render="screen", frames=15)
-    for i in range(12):
-        add(("log", i), now, render="screen", tap=2)
-        add(("simulate", i), now, render="screen", tap=4 + i)
-        add(("observe", i), now, render="screen", frames=20)
-    # Trigger each natural sighting twice after the simulation. Only the first counts.
-    for i in range(12):
-        add(("natural", i), now, render="screen", frames=2, set={"kind": i, "phase": .2, "fake": False})
-    add("full log", now, render="screen", set={"panel": 2})
+        # Simulate every eligible event on every host before recording the first real event.
+        for k, event in enumerate(EVENTS[i]):
+            add(("log", i, event), now, render="screen", tap=2)
+            add(("simulate", i, event), now, render="screen", tap=4 + k)
+            add(("observe", i, event), now, render="screen", frames=20)
+    for event in range(TYPES):
+        host = next(i for i, row in enumerate(EVENTS) if event in row)
+        add(("natural", event), now, render="screen", frames=2,
+            set={"picked": host, "kind": event, "phase": .2, "fake": False})
+    add("full log", now, render="screen", set={"panel": 2, "picked": EARTH, "kind": -1})
+    # Test the spontaneous event picker, separately from the manual simulation handler.
+    for host in range(COUNT):
+        for draw in range(12):
+            add(("draw", host, draw), now, set={"picked": host, "kind": -1, "phase": 0,
+                                                "waitFor": 0, "fake": False})
+    add("objects", now, fresh=True, render="tile", tap=1)
+    add("open skies", now, render="screen", tap=5)
+    add("sky menu", now, render="screen")
+    for i in range(SKIES):
+        add(("choose sky", i), now, render="screen", tap=9 + i, set={"panel": 1, "skyTab": True})
+    add("sky restart", now, restart=True, render="tile")
+    add("objects again", now, render="screen", set={"panel": 1, "skyTab": True}, tap=4)
+    add("other destination", now, render="screen", tap=7)
+    add("other sky", now, render="screen", set={"panel": 1, "skyTab": True}, tap=9 + 5)
+    add("return earth", now, render="screen", set={"panel": 1, "skyTab": False}, tap=7 + EARTH)
+    add("reset sky", now, render="screen", set={"panel": 1, "skyTab": True}, tap=8)
+    add("shuffle sky", now, render="screen", set={"panel": 1, "skyTab": True}, tap=7)
+    add("shuffle restart", now, restart=True)
+    add("shuffle off", now, render="screen", set={"panel": 1, "skyTab": True}, tap=7)
+    add("shuffle both", now, render="screen", set={"panel": 1, "skyTab": False}, tap=6)
+    add("shuffle same", now + 15, restart=True)
+    add("shuffle move", now + 30, set={"picked": EARTH})
+    add("shuffle next", now + 2 * DAY, set={"pinned": EARTH})
+    add("blocked event", now + 2 * DAY, set={"kind": 15, "phase": .3, "fake": False})
 
 
 def check_ui(states, names, language):
     sky = states["sky"]
     assert sky["taps"] == 5 and sky["panel"] == 0 and sky["calls"][0]["method"] == "screen", sky
     assert sky["tempLabel"] == "19°" and sky["timeLabel"] == "05:00", sky
-    assert "04 / 22" in sky["texts"][0], sky
+    assert f"04 / {COUNT}" in sky["texts"][0], sky
     for key in ("clock", "weather", "calendar", "alarm"):
         assert states[key]["calls"] == [{"method": "androidApp", "args": ["key." + key]}], states[key]
     offline = states["offline"]
@@ -69,21 +120,49 @@ def check_ui(states, names, language):
     assert any("--°" in s for s in states["settings"]["texts"]), states["settings"]
     assert states["counter"]["panel"] == 1 and states["counter"]["calls"][0]["method"] == "screen"
     assert states["atlas"]["texts"][-COUNT:] == names, states["atlas"]
-    assert states["atlas"]["taps"] == COUNT + 4
+    assert states["atlas"]["taps"] == COUNT + 7
+    strings = DATA[language if language == "es" else "en"]
+    labels = strings["labels"]
     for i, name in enumerate(names):
         picked = states["select", i]
         assert picked["panel"] == 0 and picked["picked"] == picked["id"] == i, picked
         assert name in states["view", i]["texts"], states["view", i]
-    data = json.loads((HERE.parent / "src/data.json").read_text("utf8"))
-    labels = data[language if language == "es" else "en"]["labels"]
-    for i, label in enumerate(labels):
-        sim, observed = states["simulate", i], states["observe", i]
-        assert sim["kind"] == i and sim["fake"] and sim["panel"] == 0, sim
-        assert not observed["seenEvents"] and any(label in t for t in observed["texts"]), observed
-        assert states["natural", i]["seenEvents"] == list(range(i + 1)), states["natural", i]
+        for event in EVENTS[i]:
+            sim, observed = states["simulate", i, event], states["observe", i, event]
+            assert sim["taps"] == len(EVENTS[i]) + 4 and sim["id"] == i, sim
+            assert sim["kind"] == event and sim["fake"] and sim["panel"] == 0, sim
+            assert not observed["seenEvents"] and any(labels[event] in t for t in observed["texts"]), observed
+        for draw in range(12):
+            sample = states["draw", i, draw]
+            assert sample["kind"] in EVENTS[i] and not sample["fake"], sample
+    for event in range(TYPES):
+        s = states["natural", event]
+        assert s["seenEvents"] == list(range(event + 1)), s
     log = states["full log"]
     assert set(names + labels) <= set(log["texts"]), log
-    assert all(any(count in t for t in log["texts"]) for count in ("22/22", "12/12")), log
+    assert all(any(count in t for t in log["texts"]) for count in (f"{COUNT}/{COUNT}", f"{TYPES}/{TYPES}")), log
+    assert states["open skies"]["skyTab"] and not states["objects again"]["skyTab"]
+    menu = states["sky menu"]
+    expected = [("✓ " if i == menu["sky"] else "") + name for i, name in enumerate(strings["skies"])]
+    assert menu["taps"] == SKIES + 9 and menu["texts"][-SKIES:] == expected, menu
+    for i in range(SKIES):
+        s = states["choose sky", i]
+        assert s["id"] == EARTH and s["sky"] == i and not s["mixSkies"], s
+    for label in ("sky restart", "return earth"):
+        s = states[label]
+        assert s["id"] == EARTH and s["sky"] == SKIES - 1, s
+    assert states["other destination"]["sky"] == DATA["homeSky"][0]
+    assert states["other sky"]["sky"] == 5 and states["other sky"]["id"] == 0
+    assert states["reset sky"]["sky"] == DATA["homeSky"][EARTH]
+    assert states["shuffle sky"]["mixSkies"] and states["shuffle restart"]["mixSkies"]
+    assert not states["shuffle off"]["mixSkies"] and states["shuffle both"]["mixSkies"]
+    assert states["shuffle sky"]["sky"] == states["shuffle restart"]["sky"] != states["reset sky"]["sky"]
+    assert states["shuffle both"]["sky"] == states["shuffle same"]["sky"] != states["shuffle off"]["sky"]
+    assert states["shuffle both"]["id"] == states["shuffle same"]["id"] != EARTH
+    assert states["shuffle same"]["sky"] != states["shuffle move"]["sky"] != states["shuffle next"]["sky"]
+    assert states["shuffle next"]["id"] == states["shuffle move"]["id"] == EARTH
+    assert states["shuffle next"]["mySkies"] == [5] + DATA["homeSky"][1:]
+    assert states["blocked event"]["kind"] == -1 and not states["blocked event"]["seenEvents"]
 
 
 def check(classpath, zone, language, start, rollover):
@@ -119,6 +198,11 @@ def check(classpath, zone, language, start, rollover):
             now += DAY * (5 if i % 7 == 3 else 1)
         add(i, now, fresh=i == 0, restart=i % 5 == 2)
 
+    # Upgrade a partly explored 22-stop route. Preserve its remaining stops after the three new ones.
+    add("old install", start, fresh=True)
+    add("upgrade", start + 15, set={"edition": 0, "queue": [6, 12]})
+    for i in range(5):
+        add(("new", i), rollover + i * DAY, restart=True)
     prepare_ui(add, start)
     lines = "".join(json.dumps(r) + "\n" for r in requests.values())
     command = ["java", "-Duser.timezone=" + zone]
@@ -132,6 +216,7 @@ def check(classpath, zone, language, start, rollover):
         msg = (zone, language, label, s)
         assert s["dayKey"] is not None, msg
         assert s["id"] in range(COUNT) and s["bodyName"] == names[s["id"]], msg
+        assert s["allowed"] == EVENTS[s["id"]] and s["sky"] in range(SKIES), msg
         assert 0 <= s["arrival"] <= 5, msg
         for key in ("visited", "seenEvents"):
             assert isinstance(s[key], list) and len(s[key]) == len(set(s[key])), msg
@@ -163,6 +248,9 @@ def check(classpath, zone, language, start, rollover):
         assert set(route[i:i + COUNT]) == set(range(COUNT)), route[i:i + COUNT]
     for i in range(len(route)):
         assert set(states[i]["visited"]) == set(route[:i + 1]), (i, states[i])
+    assert states["upgrade"]["id"] == EARTH
+    migration = [states["new", i]["id"] for i in range(5)]
+    assert set(migration[:3]) == {22, 23, 24} and migration[3:] == [6, 12], migration
     check_ui(states, names, language)
     print(f"{language} / {zone} passed {len(states)} samples, including 3 cycles and all panels")
 
@@ -173,6 +261,7 @@ def main():
     jar = str(Path(sys.argv[1]).resolve(strict=True))
     if not WIDGET.is_file():
         raise SystemExit(f"Build the widget first. Missing {WIDGET}")
+    check_catalog()
     with TemporaryDirectory(dir=HERE) as classes:
         subprocess.run(["javac", "-encoding", "UTF-8", "-cp", jar, "-d", classes,
                         HERE / "OrbitSmoke.java"], check=True, timeout=45)

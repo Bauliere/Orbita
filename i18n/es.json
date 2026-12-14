@@ -1,9 +1,9 @@
 {
   "widgets": {
     "bauliere/orbita": {
-      "description": "Explora 22 cielos en pixel art con viaje diario, hora local, clima, bitácora y fenómenos raros. Toca el contador para abrir el atlas.",
+      "description": "Explora 25 destinos en pixel art, incluidas tres nebulosas. Toca el contador para elegir o mezclar fondos. Incluye hora local, clima y bitácora.",
       "source": {
-        "description": "Explore 22 pixel-art skies with a daily route, a local clock, weather, a logbook and rare events. Tap the counter for the atlas."
+        "description": "Explore 25 destinations in pixel art, including three nebulae. Tap the counter to choose a sky or shuffle the view. Includes local time, weather and a logbook."
       }
     }
   }

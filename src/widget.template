@@ -2,7 +2,7 @@ widget "Orbita" {
   // Instagram @Bauliere_ · github.com/Bauliere/Orbita
   // Based on Globe by @tuchnyak. Earth map: Natural Earth, NASA Blue Marble and city lights.
 @LICENSE@
-  meta { owl: 24; description: "@DESC@"; license: "MIT"; version: "0.5.0"; category: "fun" }
+  meta { owl: 24; description: "@DESC@"; license: "MIT"; version: "0.6.0"; category: "fun" }
   size: 3x3
   minSize: 2x2
   padding: 0
@@ -33,7 +33,14 @@ widget "Orbita" {
   let dayKey = floor(parseTime(fmtTime(now,"yyyy-MM-dd",null,"en"),"yyyy-MM-dd","UTC")/86400) - (hour < 5 ? 1 : 0)
   state lastDay = -1 persist
   state route = 3 persist
-  state queue = shuffle(range(22).filter(j => j != 3)) persist
+  state queue = shuffle(range(25).filter(j => j != 3)) persist
+  state edition = 0 persist
+  state skyTab = false
+  state mySkies = homeSky persist
+  state mixSkies = false persist
+  state rollSky = -1 persist
+  state skyOwner = -1 persist
+  state skyDay = -1 persist
   state turns = 0 persist
   state pinned = -1 persist
   state picked = -1 persist
@@ -56,17 +63,25 @@ widget "Orbita" {
   state fake = false
   state roll = 0
   let id = pinned >= 0 ? pinned : picked >= 0 ? picked : route
+  let allowed = permitted[id]
+  let sky = mixSkies && rollSky >= 0 ? rollSky : mySkies[id]
   let bodyName = str.names[id]
   let caption = turns % 2 == 0 ? str.cap[id] : str.alt[id]
   let light = quiet || modes.saver == true
   let dayText = fmtTime(now,"dd/MM/yy",null,"en")
   fps: held || abs(spin) > 3 ? 30 : light ? 4 : arrival < 5 || kind >= 0 || pulse > 0 ? 20 : 10
   every frame {
+    if now > 0 && edition == 0 {
+      if lastDay >= 0 && !contains(queue,22) && !contains(queue,23) && !contains(queue,24) {
+        queue = flatten([shuffle([22,23,24]),queue])
+      }
+      edition = 25
+    }
     if now > 0 && lastDay != dayKey {
       if lastDay >= 0 && pinned < 0 {
         if len(queue) == 0 {
           turns = turns + 1
-          queue = shuffle(range(22))
+          queue = shuffle(range(25))
           if queue[0] == route { queue = flatten([drop(queue,1),[route]]) }
         }
         route = first(queue)
@@ -83,6 +98,12 @@ widget "Orbita" {
       kind = -1
       waitFor = 13
     }
+    if now > 0 && mixSkies && (skyOwner != id || skyDay != dayKey || rollSky < 0) {
+      rollSky = first(shuffle(range(10).filter(j => j != sky)))
+      skyOwner = id
+      skyDay = dayKey
+    }
+    if kind >= 0 && !contains(allowed,kind) { kind = -1; fake = false; waitFor = 13; phase = 0 }
     if now > 0 && !contains(visited,id) {
       visited = flatten([visited,[id]])
       dates = flatten([dates,[dayText]])
@@ -107,7 +128,7 @@ widget "Orbita" {
       waitFor = waitFor - dt
       if waitFor <= 0 {
         roll = random(100)
-        kind = roll < 48 ? special[id] : roll < 68 ? 1 : roll < 85 ? 9 : roll < 94 ? random(5,8) : random(10,11)
+        kind = roll < 48 ? allowed[0] : roll < 94 ? first(shuffle(allowed.filter(j => j != 10 && j != 11))) : first(shuffle(allowed.filter(j => j == 10 || j == 11)))
         phase = 0
         fake = false
       }
@@ -126,10 +147,10 @@ widget "Orbita" {
   let lon = rad(angle+(id == 3 ? (gps ? here.lon : homeLon) : 0))
   let lat = rad(clamp(pitch+(id == 3 ? (gps ? here.lat : 16) : 0),-78,78))
   let journey = [id,radii[id],lon,lat]
-  let chrono = [elapsed,quiet ? 5 : arrival,kind,phase]
+  let chrono = [elapsed,quiet ? 5 : arrival,contains(allowed,kind) ? kind : -1,phase]
   let lightDir = [sunLon,sunDec,moon,hour < 6 || hour > 18 ? 1 : 0]
   let inputs = [gps ? rad(here.lon) : 0,gps ? rad(here.lat) : 3,bat.charging && !light ? 1 : 0,pulse]
-  let serial = "▦  "+pad(id+1,2,"0")+" / 22"
+  let serial = "▦  "+pad(id+1,2,"0")+" / 25"
   let kS = 200/max(120,min(screenWidth ?? 400,screenHeight ?? 400))
   let showing = arrival < 4.4 && !quiet
   component Sky(large = false) {
@@ -137,11 +158,12 @@ widget "Orbita" {
       fill: true
       align: center
       background: #060918
+      Image { src: backs[sky]; fill: true; fit: contain }
       Image { src: thumbs[id]; fill: true; fit: contain; label: bodyName }
       Shader {
         fill: true
         fallback: transparent
-        uniforms: {world: world,scene: journey,timing: chrono,solar: lightDir,sensor: inputs}
+        uniforms: {world: world,skyId: sky,scene: journey,timing: chrono,solar: lightDir,sensor: inputs}
         code: """
 @SHADER@
 """
@@ -300,33 +322,114 @@ widget "Orbita" {
           scroll: true
           gap: 10
           padding: [12,8]
-          Text { text: str.guide; fontSize: 13; color: #b9c6e8 }
-          Grid {
-            columns: (screenWidth ?? 360) >= 520 ? 5 : 3
-            gap: 6
+          Row {
             fill: width
-            for j in range(22) key j {
-              Column {
-                align: center
-                fill: width
-                padding: 4
-                background: j == id ? #263555 : #101529
-                radius: 8
+            justify: spaceEvenly
+            gap: 0
+            Text { text: str.objects; color: !skyTab ? #ffe5b0 : #abc6ff; padding: [4,12]; fontSize: 13; onTap: { skyTab = false } }
+            Text { text: str.backdrop; color: skyTab ? #ffe5b0 : #abc6ff; padding: [4,12]; fontSize: 13; onTap: { skyTab = true } }
+            Text {
+              text: str.pair
+              color: #abc6ff
+              padding: [4,12]
+              fontSize: 13
+              onTap: {
+                rollSky = first(shuffle(range(10).filter(j => j != sky)))
+                picked = first(shuffle(range(25).filter(j => j != id)))
+                pinned = -1
+                mixSkies = true
+                skyOwner = picked
+                skyDay = dayKey
+                panel = 0
+                held = false
+                elapsed = 0
+                angle = 0
+                pitch = 0
+                spin = 0
+                arrival = 0
+                kind = -1
+                waitFor = 13
+              }
+            }
+          }
+          if skyTab {
+            Text { text: bodyName+" · "+str.skies[sky]; fontSize: 16; color: #ffe5b0; bold: true }
+            Row {
+              fill: width
+              justify: spaceBetween
+              Text {
+                text: str.randSky+" · "+(mixSkies ? str.on : str.off)
+                color: mixSkies ? #ffe5b0 : #abc6ff
+                padding: [4,10]
                 onTap: {
-                  pinned = -1
-                  picked = j
-                  panel = 0
-                  held = false
-                  elapsed = 0
-                  angle = 0
-                  pitch = 0
-                  spin = 0
-                  arrival = 0
-                  kind = -1
-                  waitFor = 13
+                  if !mixSkies {
+                    rollSky = first(shuffle(range(10).filter(j => j != sky)))
+                    skyOwner = id
+                    skyDay = dayKey
+                  }
+                  mixSkies = !mixSkies
                 }
-                Image { src: thumbs[j]; fill: width; height: 78; fit: contain; label: str.names[j] }
-                Text { text: str.names[j]; fontSize: 12; minLines: 2; align: center; color: j == id ? #fff3d7 : #d8e3ff }
+              }
+              Text {
+                text: str.resetSky
+                color: #abc6ff
+                padding: [4,10]
+                onTap: { mixSkies = false; mySkies = range(25).map(k => k == id ? homeSky[k] : mySkies[k]); panel = 0 }
+              }
+            }
+            Text { text: str.preserved; fontSize: 13; color: #b9c6e8 }
+            Grid {
+              columns: (screenWidth ?? 360) >= 520 ? 4 : 2
+              gap: 6
+              fill: width
+              for j in range(10) key j {
+                Column {
+                  align: center
+                  fill: width
+                  padding: 5
+                  background: j == sky ? #263555 : #101529
+                  radius: 8
+                  onTap: { mixSkies = false; mySkies = range(25).map(k => k == id ? j : mySkies[k]); panel = 0 }
+                  Image { src: backs[j]; fill: width; height: 92; fit: contain; label: str.skies[j] }
+                  Text { text: (j == sky ? "✓ " : "")+str.skies[j]; fontSize: 12; align: center; color: j == sky ? #ffe5b0 : #d8e3ff }
+                }
+              }
+            }
+          } else {
+            Text { text: str.guide; fontSize: 13; color: #b9c6e8 }
+            Grid {
+              columns: (screenWidth ?? 360) >= 520 ? 5 : 3
+              gap: 6
+              fill: width
+              for j in range(25) key j {
+                Column {
+                  align: center
+                  fill: width
+                  padding: 4
+                  background: j == id ? #263555 : #101529
+                  radius: 8
+                  onTap: {
+                    pinned = -1
+                    picked = j
+                    panel = 0
+                    held = false
+                    elapsed = 0
+                    angle = 0
+                    pitch = 0
+                    spin = 0
+                    arrival = 0
+                    kind = -1
+                    waitFor = 13
+                  }
+                  Box {
+                    fill: width
+                    height: 78
+                    align: center
+                    Image { src: backs[j == id ? sky : mySkies[j]]; fill: true; fit: contain }
+                    Image { src: thumbs[j]; fill: true; fit: contain; label: str.names[j] }
+                  }
+                  Text { text: str.names[j]; fontSize: 12; minLines: 2; align: center; color: j == id ? #fff3d7 : #d8e3ff }
+                }
               }
             }
           }
@@ -337,10 +440,11 @@ widget "Orbita" {
           scroll: true
           padding: 14
           gap: 9
-          Text { text: str.visits+" · "+len(visited)+"/22"; color: #ffe5b0; fontSize: 19; bold: true }
+          Text { text: str.visits+" · "+len(visited)+"/25"; color: #ffe5b0; fontSize: 19; bold: true }
           Text { text: str.cycles+" · "+(turns+(len(queue)==0 ? 1 : 0)); color: #b9c6e8 }
-          Text { text: str.phen+" · "+len(seenEvents)+"/12"; color: #b9c6e8 }
-          for j in range(12) key j {
+          Text { text: str.phen+" · "+len(seenEvents)+"/17"; color: #b9c6e8 }
+          Text { text: str.localEvents+" · "+bodyName; fontSize: 14; color: #ffe5b0 }
+          for j in allowed key j {
             Row {
               fill: width
               align: center
@@ -352,6 +456,13 @@ widget "Orbita" {
                 padding: 9
                 onTap: { panel = 0; arrival = 5; kind = j; phase = 0; fake = true }
               }
+            }
+          }
+          for j in seenEvents.filter(k => !contains(allowed,k)) key j {
+            Row {
+              fill: width
+              Text { text: str.labels[j]; color: #a4afca; weight: 1; fontSize: 13 }
+              Text { text: eventDates[indexOf(seenEvents,j)]; fontSize: 11; color: #93add7 }
             }
           }
           Text { text: str.day; color: #ffe5b0; fontSize: 17; bold: true }

@@ -18,6 +18,13 @@ float3 phenomenon(float3 col,float2 a,float2 q,float r,float t,float id,float ki
   float3 res=col;
   float2 p=a-float2(mix(-extent.x,extent.x,k),.63*extent.y+sin(k*3.14)*4.0);
   if(kind==0.0){
+    // Ice giant emissions can be offset from the pole.
+    if(id==11.0||id==10.0){
+      float stripe=abs(q.y-.36-.25*q.x-.075*sin(8.0*q.x+t*.85));
+      float glow=(1.0-smoothstep(.0,.17,stripe))*fb(q*7.0+float2(t*.35,0.0));
+      if(length(q)<.995)res+=float3(.11,1.0,.93)*glow*1.85;
+      return mix(col,res,envelope);
+    }
     float curtain=q.y-.82-.047*sin(8.0*q.x+t)-.024*sin(17.0*q.x-t);
     float h=.19+.12*fb(float2(a.x*.18,t*.63));
     if(abs(q.x)<.76 && curtain>0.0 && curtain<h){
@@ -28,11 +35,15 @@ float3 phenomenon(float3 col,float2 a,float2 q,float r,float t,float id,float ki
       float f=float(j);
       float u=fract(k*2.0+f*.176);
       float2 at=float2((h21(float2(f,3.0))*1.55-.95+u*.88)*extent.x,(1.1-u*1.67)*extent.y);
-      res=trail(res,a-at,float2(.60,-.80),float3(.94,.56,.25));
+      float2 rock=turn(a-at,t*.35+f);
+      float rad=(2.2+f*.52)*(.81+.31*h21(float2(f,floor(atan(rock.y,rock.x)*1.5))));
+      res=satellite(res,rock*float2(.79,1.12),rad,float3(.86,.68,.53)*(.65+.46*d));
     }
   }else if(kind==2.0){
     float z=length(q-float2(3.5*k-1.75,.13));
-    if(z<.64)res=float3(.035,.03,.08);
+    if(id==4.0){
+      if(length(q)<1.0)res=mix(col,col*float3(.93,.21,.12)+float3(.09,.01,.0),1.0-smoothstep(.86,1.42,z));
+    }else if(z<.64)res=float3(.035,.03,.08);
     else if(z<.70)res+=float3(.58,.34,.13)*(.70-z)*15.0;
   }else if(kind==3.0){
     if(length(q)<1.0){
@@ -48,9 +59,10 @@ float3 phenomenon(float3 col,float2 a,float2 q,float r,float t,float id,float ki
     if(abs(length(s-float2(0.0,7.0))-6.0)<1.2 && s.y<5.0)res=float3(.9,.92,1.0);
     if(abs(s.y)<2.0&&abs(s.x)>6.0&&abs(s.x)<10.0)res=float3(.26,.43,.77);
   }else if(kind==6.0){
-    p.y+=5.0*sin(16.0*k);
-    if(length(p/float2(9.0,2.5))<1.0)res=abs(p.y)<1.0&&fract((p.x+t*6.0)*.23)<.5?float3(.87,1.0,.3):float3(.42,.51,.67);
-    if(p.y>1.0&&length(p)<4.7)res=float3(.33,1.0,.84);
+    float2 craft=abs(floor(turn(p,.25+.18*sin(7.0*k))));
+    if(craft.x<14.0 && craft.y<=2.0)res=float3(.65,.75,.86);
+    if(craft.x>=4.0&&craft.x<14.0&&craft.y<=2.0&&mod(craft.x,3.0)>.1)res=float3(.19,.34,.69);
+    if(craft.x<3.0&&craft.y<4.0)res=float3(.99,.75,.41);
   }else if(kind==7.0){
     float2 s=a-float2(-extent.x*.65,extent.y*.6);
     if(length(s)<2.0|| (length(s)<18.0 && fract(length(s)*.17-t*.9)<.13))res+=float3(.25,.93,.89);
@@ -68,6 +80,32 @@ float3 phenomenon(float3 col,float2 a,float2 q,float r,float t,float id,float ki
     float pulse=exp(-abs(k-.26)*6.5);
     res+=float3(.48,.67,1.0)*exp(-abs(wave-34.0*k)*.62)*.75;
     res+=float3(1.0,.82,.69)*pulse*(exp(-wave*.13)*3.0+step(min(s.x,s.y),.86)*exp(-wave*.04));
+  }else if(kind==12.0){
+    float2 trailPos=float2(2.92*k-1.46,.31-.36*k);
+    if(length(q)<1.0)res*=.31+.69*smoothstep(.076,.14,length(q-trailPos-float2(.22,-.10)));
+    res=satellite(res,(q-trailPos)*r,clamp(.115*r,2.5,6.0),float3(.87,.81,.7));
+  }else if(kind==13.0&&length(q)<.98){
+    float cycle=floor(k*5.0);
+    float2 xy=q-float2(.98*h21(float2(cycle,1.0))-.49, .8*h21(float2(cycle,4.0))-.40);
+    float strike=pow(max(0.0,sin(3.14159*fract(k*5.0))),7.0);
+    float u=abs(xy.x+.32*xy.y+.085*(h21(float2(cycle,floor(xy.y*27.0)))-.5));
+    float line=(1.0-smoothstep(.008,.034,u))*(1.0-smoothstep(.12,.19,abs(xy.y)));
+    res+=float3(.56,.67,1.0)*(line+exp(-length(xy)*8.0))*strike;
+  }else if(kind==14.0){
+    float theta=atan(q.y,q.x)-k*8.0;
+    float jet=pow(abs(cos(theta)),54.0);
+    float strength=pow(.5+.5*sin(k*24.0),3.0);
+    res+=float3(.53,.91,1.0)*strength*(jet+ .7)*exp(-length(a)*.033);
+  }else if(kind==15.0){
+    float2 uv=turn(q,-.19);
+    float x=2.46*cos(k*10.0);
+    float y=.45*sin(k*10.0);
+    float trail=exp(-length((uv-float2(x,y))*float2(1.25,5.2)));
+    if(length(q)>.99 || y<0.0)res+=float3(1.0,.52,.14)*trail*1.8;
+  }else if(kind==16.0){
+    float wave=length(q)+.13*fb(q*4.0);
+    float echo=exp(-abs(wave-1.76*k)*14.0)+.5*exp(-abs(wave-1.76*k+.20)*25.0);
+    res+=float3(.85,.69,.92)*echo*(.24+fb(q*8.0)*.75);
   }
   return mix(col,res,envelope);
 }
@@ -83,7 +121,12 @@ half4 main(float2 p) {
   float d=fract((mod(c.x,2.0)*.5+mod(c.y,2.0)*.75)*.88+mod(floor(c.x*.5)+floor(c.y*.5)*3.0,4.0)*.0625);
   float r=scene.y*mix(.78,1.0,focus)*(.93+.07*reveal);
   float2 b=a-float2(0.0,extent.y*.18*(1.0-focus));
-  float3 sky=deepSky(id==16.0?spLens(b,r):a,c,t,id,d)*(1.0+.22*solar.w);
+  // The two negative sky values are offline mattes for the static renderer.
+  float2 spacePos=id==16.0?spLens(b,r)+a-b:a;
+  float3 sky=skyId<0.0?float3(skyId==-2.0?1.0:0.0):skyAtlas(skyId,spacePos,t,d)*(1.0+.22*solar.w);
+  if(id<0.0)return half4(sky,1.0);
+  sky=localSky(a,t,id,sky);
+  if(id>=22.0 && skyId>=0.0)sky*=.64;
   float3 col=sky;
   float tilt=id==10.0?-1.34:id==8.0? .38:id==6.0? .10:id==3.0||id==4.0?0.0:-.19;
   if(id==8.0||id==10.0)tilt+=scene.w*.22;
@@ -91,7 +134,9 @@ half4 main(float2 p) {
   if(id==20.0)q.x/=1.25-.13*q.x;
   float rho=length(q);
   bool star=id==0.0||id==13.0||id==14.0;
-  if(id==16.0||id==17.0){
+  if(id>=22.0){
+    col=spNebula(id,b,r,t,sky,scene.z,scene.w);
+  }else if(id==16.0||id==17.0){
     col=exotic(id,turn(b,scene.w*.42+.17*sin(scene.z)),r,t+scene.z*.45,d,sky);
   }else{
     if(rho<=1.0){
@@ -108,7 +153,7 @@ half4 main(float2 p) {
         float err=sin(lat)*sin(sensor.y)+cos(lat)*cos(sensor.y)*cos(lon-sensor.x);
         if(err>1.0-.002*(1.0+.45*sin(4.0*t)))col=float3(1.0,.24,.21);
       }
-      if(id==6.0&&length(q-float2(.88*sin(t*.19),.34))<.072)col*=.32;
+      if(id==6.0&&sin(t*.12+scene.z*.3)>.0&&length(q-float2(cos(t*.12+scene.z*.3)*1.19+.17,.19+.28*sin(t*.12+scene.z*.3)))<.072)col*=.32;
       if(id==4.0)col+=float3(.045,.05,.075);
       if(!star&&id!=1.0&&id!=4.0)col+=float3(.38,.47,.62)*pow(rho,18.0)*max(0.0,L);
     }else if(star){
@@ -127,8 +172,8 @@ half4 main(float2 p) {
       if(id==15.0)col=satellite(col,b+pos*.88,2.5,float3(.57,1.0,.98));
     }
   }
-  col=phenomenon(col,a,q,r,t,id,timing.z,timing.w,d,extent);
-  if(sensor.z>0.0||sensor.w>0.0){
+  if(timing.z>=0.0 && allowedEvent(id,timing.z))col=phenomenon(col,a,q,r,t,id,timing.z,timing.w,d,extent);
+  if((sensor.z>0.0 && allowedEvent(id,0.0))||sensor.w>0.0){
     float s=atan(q.y,q.x);
     float e=abs(rho-1.14-.045*sin(4.0*s+t));
     if(e*r<1.2 && sin(s*19.0+t*4.0)>.8)col+=float3(.26,.61,.78)*max(.68*sensor.z,sensor.w);

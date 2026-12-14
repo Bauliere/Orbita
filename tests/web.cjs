@@ -2,9 +2,16 @@
 const {chromium}=require('playwright-core'),{pathToFileURL}=require('url'),assert=require('node:assert/strict')
 const fs=require('node:fs'),p=require('node:path'),z=require('node:zlib')
 const widget=fs.readFileSync('widgets/bauliere/orbita/widget.owl')
+const permitted=JSON.parse(fs.readFileSync('src/phenomena.json','utf8'))
+const cards=JSON.parse(fs.readFileSync('src/catalog.json','utf8'))
+const total=25,eventCount=17,skyCount=10
+const sorted=items=>[...items].sort((a,b)=>a-b)
 const file=pathToFileURL(p.resolve('docs/index.html')).href
 const capture=process.argv.includes('--capture')
 async function main(){
+ assert.equal(cards.length,total)
+ assert.equal(permitted.length,total)
+ assert.deepEqual(sorted(new Set(permitted.flat())),Array.from({length:eventCount},(_,i)=>i))
  const browser=await chromium.launch({channel:process.env.CHANNEL||'msedge',args:['--enable-unsafe-swiftshader']})
  try{
   const issues=[]
@@ -13,14 +20,20 @@ async function main(){
   await page.goto(file)
   await page.waitForFunction(()=>typeof draw==='function',null,{timeout:15000})
   assert.equal(await page.locator('#name').textContent(),'Tierra')
-  assert.equal(await page.locator('#atlas button').count(),22)
-  assert.equal(await page.locator('#events button').count(),12)
+  assert.equal(await page.locator('#atlas button').count(),total)
+  assert.equal(await page.locator('#events button').count(),eventCount)
   assert.deepEqual(z.inflateRawSync(Buffer.from(await page.evaluate(()=>INTENT.split('owl1.')[1].split(';')[0]),'base64url')),widget)
   const target=page.locator('.tile')
-  for(const i of [8,16,17,18,19,20,21]){
+  const dialog=page.locator('#explore')
+  async function openTab(tab){
+   await page.click('#browse')
+   await dialog.locator('nav button').nth(tab).click()
+  }
+  for(const i of [8,16,17,18,19,20,22,23,24,21]){
    await page.click('#browse')
    await page.locator('#atlas button').nth(i).click()
    await page.waitForFunction(targetTime=>arrival>targetTime,capture?1.92:.1)
+   assert.equal(await page.locator('#name').textContent(),cards[i].es)
    if(capture){
     await target.screenshot({path:'docs/'+i+'.png'})
    }
@@ -33,25 +46,90 @@ async function main(){
   assert.equal(await page.locator('#name').textContent(),'Kepler-16b')
   await page.click('#browse')
   await page.click('#resume')
-  const deck=new Set(['Tierra'])
-  for(let i=1;i<22;i++){await page.click('#nd');deck.add(await page.locator('#name').textContent())}
-  assert.equal(deck.size,22)
-  for(let i=0;i<12;i++){
-   await page.selectOption('#effect',String(i))
-   assert.equal(await page.evaluate(()=>eventId),i)
+  const deck=new Set(),tested=new Set()
+  for(let visit=0;visit<total;visit++){
+   if(visit)await page.click('#nd')
+   const current=await page.evaluate(()=>id)
+   assert.ok(!deck.has(current),'Repeated destination '+current)
+   deck.add(current)
+   assert.equal(await page.locator('#name').textContent(),cards[current].es)
+   const expected=sorted(permitted[current])
+   const selectable=await page.locator('#effect').evaluate(el=>Array.from(el.options)
+    .filter(o=>!o.hidden&&!o.disabled&&o.value!==''&&+o.value>=0&&getComputedStyle(o).display!=='none')
+    .map(o=>+o.value))
+   assert.deepEqual(sorted(selectable),expected,'Selector at '+cards[current].es)
+   await openTab(1)
+   const shown=await page.locator('#events button').evaluateAll(buttons=>
+    buttons.flatMap((b,i)=>b.getClientRects().length&&!b.disabled?[i]:[]))
+   assert.deepEqual(shown,expected,'Event buttons at '+cards[current].es)
+   await page.keyboard.press('Escape')
+   for(const i of expected){
+    if(tested.has(i))continue
+    await page.selectOption('#effect',String(i))
+    assert.equal(await page.evaluate(()=>eventId),i)
+    tested.add(i)
+   }
    assert.equal(await page.evaluate(()=>sky.getContext('webgl2').getError()),0)
   }
+  assert.equal(deck.size,total)
+  assert.equal(tested.size,eventCount)
   await page.selectOption('#destination','17')
   assert.equal(await page.locator('#name').textContent(),'Magnetar')
   await page.click('#how')
   await page.keyboard.press('Escape')
-  await page.click('#browse')
-  await page.locator('nav button').nth(1).click()
+  await openTab(1)
   await page.locator('#events button').nth(10).click()
   assert.equal(await page.evaluate(()=>eventId),10)
+  await openTab(2)
+  assert.equal(await page.locator('.logrow').count(),total)
+  await page.keyboard.press('Escape')
+  const skyState=()=>page.evaluate(()=>[id,skyIndex,state.mixSkies])
+  await openTab(3)
+  assert.ok(await page.locator('#skies').isVisible())
+  const skies=page.locator('#skylist button')
+  assert.equal(await skies.count(),skyCount)
+  await page.click('#resetSky')
+  assert.ok(!await dialog.isVisible())
+  const defaults=await skyState()
+  assert.equal(defaults[2],false)
+  for(let i=0;i<skyCount;i++){
+   await openTab(3)
+   await skies.nth(i).click()
+   assert.ok(!await dialog.isVisible())
+   assert.deepEqual(await skyState(),[defaults[0],i,false])
+  }
+  await openTab(3)
+  for(const enabled of [true,false,true]){
+   await page.click('#randomSky')
+   assert.ok(await dialog.isVisible())
+   assert.equal(await page.evaluate(()=>state.mixSkies),enabled)
+  }
+  await page.click('#resetSky')
+  assert.ok(!await dialog.isVisible())
+  assert.deepEqual(await skyState(),defaults)
   await page.click('#browse')
-  await page.locator('nav button').nth(2).click()
-  assert.equal(await page.locator('.logrow').count(),22)
+  await page.click('#mixPair')
+  assert.ok(!await dialog.isVisible())
+  const [other,backdrop,mixed]=await skyState()
+  assert.ok(other!==defaults[0]&&other>=0&&other<total)
+  assert.ok(backdrop!==defaults[1]&&backdrop>=0&&backdrop<skyCount)
+  assert.equal(mixed,true)
+  const savedRoute=await page.evaluate(()=>[state.route,...state.queue])
+  await page.reload()
+  await page.waitForFunction(()=>typeof draw==='function')
+  assert.deepEqual(await skyState(),[other,backdrop,true])
+  await page.selectOption('#destination','0')
+  const sunSky=await skyState()
+  await page.selectOption('#destination','16')
+  assert.notEqual((await skyState())[1],sunSky[1])
+  assert.equal(await page.evaluate(()=>{play(0,true);return eventId}),-1)
+  await openTab(3)
+  await skies.nth(4).click()
+  await page.selectOption('#destination','0')
+  assert.deepEqual(await skyState(),[0,0,false])
+  await page.selectOption('#destination','16')
+  assert.deepEqual(await skyState(),[16,4,false])
+  assert.deepEqual(await page.evaluate(()=>[state.route,...state.queue]),savedRoute)
   assert.deepEqual(issues,[])
   await page.close()
   for(const locale of ['es-MX','en-GB','de-DE']){
@@ -62,7 +140,7 @@ async function main(){
    assert.equal(await t.evaluate(()=>document.documentElement.scrollWidth),340)
    await t.close()
   }
-  console.log('Passed: Android payload round trip, locales, 22 destinations, pin, cycle, 12 events, log, mobile width.')
+  console.log('Passed: Android payload round trip, locales, 25 destinations, pin, cycle, 17 restricted events, 10 skies, random pair, log, mobile width.')
  }finally{await browser.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1})
