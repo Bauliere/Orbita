@@ -1,0 +1,222 @@
+[
+  {
+    "es": "Sol",
+    "en": "Sun",
+    "es1": "A 8 minutos luz de la Tierra",
+    "en1": "8 light-minutes from Earth",
+    "es2": "Nuestra estrella más cercana",
+    "en2": "Our nearest star",
+    "diam": "1 391 400 km",
+    "ref": "https://science.nasa.gov/sun/facts/"
+  },
+  {
+    "es": "Mercurio",
+    "en": "Mercury",
+    "es1": "Una órbita en solo 88 días",
+    "en1": "One orbit in just 88 days",
+    "es2": "El planeta más cercano al Sol",
+    "en2": "The closest planet to the Sun",
+    "diam": "4 879 km",
+    "ref": "https://science.nasa.gov/mercury/facts/"
+  },
+  {
+    "es": "Venus",
+    "en": "Venus",
+    "es1": "El Sol nace por el oeste",
+    "en1": "The Sun rises in the west",
+    "es2": "Bajo nubes de ácido sulfúrico",
+    "en2": "Under clouds of sulfuric acid",
+    "diam": "12 104 km",
+    "ref": "https://science.nasa.gov/venus/facts/"
+  },
+  {
+    "es": "Tierra",
+    "en": "Earth",
+    "es1": "Nuestro hogar",
+    "en1": "Our home",
+    "es2": "Un océano entre continentes",
+    "en2": "An ocean between continents",
+    "diam": "12 742 km",
+    "ref": "https://science.nasa.gov/earth/facts/"
+  },
+  {
+    "es": "Luna",
+    "en": "Moon",
+    "es1": "A unos 384 400 km de casa",
+    "en1": "About 384 400 km from home",
+    "es2": "Mares de lava solidificada",
+    "en2": "Seas of solidified lava",
+    "diam": "3 475 km",
+    "ref": "https://science.nasa.gov/moon/facts/"
+  },
+  {
+    "es": "Marte",
+    "en": "Mars",
+    "es1": "A 13 minutos luz del Sol",
+    "en1": "13 light-minutes from the Sun",
+    "es2": "Hielo polar y polvo rojo",
+    "en2": "Polar ice and red dust",
+    "diam": "6 779 km",
+    "ref": "https://science.nasa.gov/mars/facts/"
+  },
+  {
+    "es": "Júpiter",
+    "en": "Jupiter",
+    "es1": "11 veces el diámetro terrestre",
+    "en1": "11 times the width of Earth",
+    "es2": "Una tormenta de siglos",
+    "en2": "A centuries-old storm",
+    "diam": "139 822 km",
+    "ref": "https://science.nasa.gov/jupiter/facts/"
+  },
+  {
+    "es": "Europa",
+    "en": "Europa",
+    "es1": "Luna de hielo de Júpiter",
+    "en1": "Icy moon of Jupiter",
+    "es2": "¿Un océano bajo el hielo?",
+    "en2": "An ocean beneath the ice?",
+    "diam": "3 122 km",
+    "ref": "https://science.nasa.gov/jupiter/moons/europa/"
+  },
+  {
+    "es": "Saturno",
+    "en": "Saturn",
+    "es1": "A 80 minutos luz del Sol",
+    "en1": "80 light-minutes from the Sun",
+    "es2": "Anillos de hielo y roca",
+    "en2": "Rings of ice and rock",
+    "diam": "116 464 km",
+    "ref": "https://science.nasa.gov/saturn/facts/"
+  },
+  {
+    "es": "Titán",
+    "en": "Titan",
+    "es1": "La mayor luna de Saturno",
+    "en1": "Largest moon of Saturn",
+    "es2": "Lluvia de metano",
+    "en2": "Methane rain",
+    "diam": "5 150 km",
+    "ref": "https://science.nasa.gov/saturn/moons/titan/facts/"
+  },
+  {
+    "es": "Urano",
+    "en": "Uranus",
+    "es1": "Un eje inclinado casi 98°",
+    "en1": "An axis tilted almost 98°",
+    "es2": "Trece anillos tenues",
+    "en2": "Thirteen faint rings",
+    "diam": "50 724 km",
+    "ref": "https://science.nasa.gov/uranus/facts/"
+  },
+  {
+    "es": "Neptuno",
+    "en": "Neptune",
+    "es1": "Vientos supersónicos",
+    "en1": "Supersonic winds",
+    "es2": "A 4 horas luz del Sol",
+    "en2": "4 light-hours from the Sun",
+    "diam": "49 244 km",
+    "ref": "https://science.nasa.gov/neptune/facts/"
+  },
+  {
+    "es": "Plutón",
+    "en": "Pluto",
+    "es1": "Un corazón de hielo",
+    "en1": "A heart of ice",
+    "es2": "248 años para rodear el Sol",
+    "en2": "248 years around the Sun",
+    "diam": "2 377 km",
+    "ref": "https://science.nasa.gov/dwarf-planets/pluto/facts/"
+  },
+  {
+    "es": "Próxima Centauri",
+    "en": "Proxima Centauri",
+    "es1": "A 4,24 años luz de la Tierra",
+    "en1": "4.24 light-years from Earth",
+    "es2": "Una enana roja en erupción",
+    "en2": "A flaring red dwarf",
+    "diam": "214 000 km",
+    "ref": "https://exoplanetarchive.ipac.caltech.edu/overview/proxima%20centauri"
+  },
+  {
+    "es": "Sirio A",
+    "en": "Sirius A",
+    "es1": "A 8,6 años luz de la Tierra",
+    "en1": "8.6 light-years from Earth",
+    "es2": "La más brillante de la noche",
+    "en2": "Brightest star at night",
+    "diam": "2 380 000 km",
+    "ref": "https://science.nasa.gov/asset/hubble/the-dog-star-sirius-and-its-tiny-companion/"
+  },
+  {
+    "es": "Íride",
+    "en": "Íride",
+    "es1": "Ficción · A 456 años luz",
+    "en1": "Fiction · 456 light-years away",
+    "es2": "Ficción · Un océano violeta",
+    "en2": "Fiction · A violet ocean",
+    "diam": "",
+    "ref": ""
+  },
+  {
+    "es": "Agujero negro",
+    "en": "Black hole",
+    "es1": "Horizonte de sucesos",
+    "en1": "Event horizon",
+    "es2": "Donde ni la luz escapa",
+    "en2": "Where even light cannot escape",
+    "diam": "",
+    "ref": "https://science.nasa.gov/universe/black-holes/"
+  },
+  {
+    "es": "Magnetar",
+    "en": "Magnetar",
+    "es1": "Una estrella de neutrones",
+    "en1": "A neutron star",
+    "es2": "Destellos de rayos gamma",
+    "en2": "Flashes of gamma rays",
+    "diam": "",
+    "ref": "https://www.nasa.gov/universe/nasa-missions-unmask-magnetar-eruptions-in-nearby-galaxies/"
+  },
+  {
+    "es": "55 Cancri e",
+    "en": "55 Cancri e",
+    "es1": "Un océano de lava",
+    "en1": "An ocean of lava",
+    "es2": "Un año en menos de 18 horas",
+    "en2": "A year in under 18 hours",
+    "diam": "23 900 km",
+    "ref": "https://science.nasa.gov/exoplanet-catalog/55-cancri-e/"
+  },
+  {
+    "es": "HD 189733 b",
+    "en": "HD 189733 b",
+    "es1": "Un cielo azul cobalto",
+    "en1": "A cobalt blue sky",
+    "es2": "¿Lluvia de vidrio?",
+    "en2": "Could it rain glass?",
+    "diam": "162 000 km",
+    "ref": "https://science.nasa.gov/exoplanet-catalog/hd-189733-b/"
+  },
+  {
+    "es": "WASP-12b",
+    "en": "WASP-12b",
+    "es1": "Su estrella lo deforma",
+    "en1": "Stretched by its star",
+    "es2": "Un año de apenas 26 horas",
+    "en2": "A year in just 26 hours",
+    "diam": "281 000 km",
+    "ref": "https://science.nasa.gov/exoplanet-catalog/wasp-12-b/"
+  },
+  {
+    "es": "Kepler-16b",
+    "en": "Kepler-16b",
+    "es1": "Dos soles en el ocaso",
+    "en1": "Two suns at dusk",
+    "es2": "Una órbita en 229 días",
+    "en2": "One orbit in 229 days",
+    "diam": "108 000 km",
+    "ref": "https://science.nasa.gov/exoplanet-catalog/kepler-16b/"
+  }
+]

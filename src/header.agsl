@@ -1,0 +1,18 @@
+uniform shader world;
+uniform float4 scene; // id, nominal radius, camera longitude, camera latitude
+uniform float4 timing; // visible time, title clock, phenomenon, phase
+uniform float4 solar; // longitude, declination, lunar phase, local night
+uniform float4 sensor; // marker longitude/latitude, charging, touch impulse
+float h21(float2 p){
+  float3 u=fract(float3(p.xyx)*float3(.1031,.1030,.0973));
+  u+=dot(u,u.yzx+33.33);
+  return fract((u.x+u.y)*u.z);
+}
+float fb(float2 p){
+  float2 z=floor(p), f=fract(p);
+  f=f*f*(3.0-2.0*f);
+  return mix(mix(h21(z),h21(z+float2(1.0,0.0)),f.x),mix(h21(z+float2(0.0,1.0)),h21(z+1.0),f.x),f.y);
+}
+float2 turn(float2 p,float a){
+  return float2(p.x*cos(a)-p.y*sin(a),p.x*sin(a)+p.y*cos(a));
+}

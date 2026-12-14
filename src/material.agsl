@@ -1,0 +1,205 @@
+// Orbita / Bauliere. All longitudes and latitudes are in radians.
+// Project a unit sphere into two noise planes so that there is no date-line seam.
+float matNoise(float3 p, float scale) {
+  return fb((p.xy + p.z * float2(0.63, -0.77)) * scale + float2(3.4, 9.7));
+}
+
+float matSat(float x) {
+  return clamp(x, 0.0, 1.0);
+}
+
+// Limited light steps and ordered dithering keep the limb crisp on a tiny tile.
+float3 matShade(float3 paint, float L, float z, float d) {
+  float sunlit = matSat((L + 0.22) * 1.25) * (0.80 + 0.20 * z);
+  float level = floor(sunlit * 6.0 + d * 0.99) / 6.0;
+  return paint * (0.14 + 0.91 * level) + (1.0 - level) * float3(0.028, 0.030, 0.092);
+}
+
+// Mercury and the Moon. A recessed floor with a steep wall and a raised lip.
+float matPit(float2 uv) {
+  float2 cell = floor(uv);
+  float2 shift = (float2(h21(cell), h21(cell + 3.3)) - 0.5) * 0.27;
+  float2 q = fract(uv) - 0.5 - shift;
+  float r = length(q) / (0.11 + 0.22 * h21(cell + 31.3));
+  if (r > 1.16) { return 1.0; }
+  float lit = step(0.0, q.x - q.y);
+  if (r > 0.87) { return mix(1.23, 0.81, lit); }
+  if (r > 0.59) { return mix(0.49, 1.09, lit); }
+  return 0.72;
+}
+
+float3 matStar(float id, float3 p, float z, float t, float d) {
+  float3 shift = float3(0.06 * sin(t * 0.22), 0.08 * cos(t * 0.13), 0.0);
+  float activity = matNoise(p + shift, 4.8);
+  float granule = matNoise(p - shift * 0.36, 21.0);
+  float v = matSat(0.86 * activity + 0.83 * granule + 0.32 * z - 0.52);
+  v = floor(v * 7.0 + 0.99 * d) / 7.0;
+  if (id == 14.0) {
+    return mix(float3(0.41, 0.63, 1.0), float3(0.99, 1.0, 1.0), 0.28 * v + 0.72 * z);
+  }
+  float3 rgb = id == 0.0
+      ? mix(float3(0.97, 0.32, 0.02), float3(1.0, 0.99, 0.58), v)
+      : mix(float3(0.53, 0.04, 0.12), float3(1.0, 0.49, 0.33), v);
+  float spot = length((p.xy - float2(-0.28, 0.29)) * float2(1.0, 1.45));
+  if (p.z > 0.0 && spot < 0.13 - granule * 0.12) {
+    rgb *= spot < 0.04 ? 0.36 : 0.67;
+  }
+  return rgb;
+}
+
+// Natural Earth, NASA Blue Marble and city lights (Globe by @tuchnyak).
+// Two 216 x 108 maps share the top and bottom halves of one texture.
+float3 matEarth(float lon, float lat, float L, float z, float t, float d) {
+  float u = fract(0.5 + lon / 6.2831853);
+  float v = clamp(0.5 - lat / 3.14159265, 0.0, 0.9999);
+  float2 tc = (floor(float2(216.0 * u, 108.0 * v)) + 0.5) / 216.0;
+  float3 paint = world.eval(tc).rgb;
+  float lamps = world.eval(tc + float2(0.0, 0.5)).r;
+  float a = lon - 0.014 * t;
+  float cl = cos(lat);
+  float3 wind = float3(sin(a) * cl, sin(lat), cos(a) * cl);
+  wind.y += 0.10 * sin(5.0 * a + sin(4.0 * lat) + 0.046 * t) * cl;
+  float cloud = matNoise(wind, 5.9) + 0.08 * sin(22.0 * wind.y + wind.z * 7.0);
+  float cover = smoothstep(0.63, 0.74, cloud + 0.04 * d);
+  paint = mix(paint, float3(0.94, 0.98, 1.0), cover);
+  float3 rgb = matShade(paint, L * 1.60, z, d);
+  float night = 1.0 - smoothstep(-0.08, 0.05, L);
+  if (lamps > 0.19 && night > 0.0) {
+    float3 bulbs = mix(float3(0.81, 0.33, 0.06), float3(1.0, 0.96, 0.64), lamps);
+    float twinkle = 0.91 + 0.09 * sin(t * 2.4 + 184.0 * tc.x + 710.0 * tc.y);
+    rgb = mix(rgb, bulbs, night * (1.0 - cover) * twinkle);
+  }
+  return rgb + (1.0 - smoothstep(0.0, 0.35, z)) * matSat(L + 0.35) * float3(0.18, 0.37, 0.64);
+}
+
+// Jet streams curve around a vortex. Its longitude follows the rotating sphere.
+float3 matGas(float id, float3 p, float lon, float lat, float t, float d) {
+  float flow = lon + t * 0.04 * cos(14.0 * lat);
+  float2 uv = float2(sin(flow) + 0.45 * cos(flow), lat);
+  float gust = fb(uv * float2(3.0, 9.0) + 5.0);
+  float2 eye = float2(sin(lon + 0.27) / 0.28, (lat + 0.32) / 0.14);
+  float r = length(eye) + 6.0 * max(0.0, -cos(lon + 0.27));
+  float mask = (1.0 - smoothstep(1.0, 2.5, r)) * sign(eye.y);
+  float belt = lat + 0.09 * (gust - 0.50) - mask * 0.098;
+  float wave = sin(19.0 * belt + 0.42 * sin(12.0 * belt)) * 0.32
+             + sin(47.0 * belt) * 0.14 + sin(76.0 * belt) * 0.07;
+  if (id == 6.0) {
+    float b = 0.53 + wave - 0.19 * cos(18.0 * belt) + 0.36 * (gust - 0.5);
+    float3 rgb = mix(float3(0.59, 0.24, 0.14), float3(1.0, 0.92, 0.77), matSat(b));
+    rgb = mix(rgb, float3(0.69, 0.58, 0.54), smoothstep(0.60, 1.26, abs(lat)));
+    if (r < 1.28) {
+      float swirl = sin(r * 18.0 + dot(eye, float2(cos(t * 0.8), sin(t * 0.8))) * 3.6);
+      rgb = mix(float3(0.74, 0.19, 0.10), float3(1.0, 0.69, 0.37), 0.41 + 0.31 * swirl);
+      if (r > 1.01) { rgb = float3(1.0, 0.87, 0.67); }
+    }
+    return rgb;
+  }
+  if (id == 11.0) {
+    float3 rgb = mix(float3(0.12, 0.21, 0.72), float3(0.35, 0.70, 1.0), matSat(0.43 + wave * 0.72 + 0.11 * gust));
+    rgb = mix(rgb, float3(0.045, 0.10, 0.40), 1.0 - smoothstep(0.51, 1.14, r));
+    if (wave + 0.40 * gust > 0.65 + d * 0.05) { rgb = mix(rgb, float3(0.89, 0.98, 1.0), 0.82); }
+    return rgb;
+  }
+  if (id == 8.0) {
+    float b = 0.78 - 0.58 * abs(p.y) + 0.38 * wave + 0.13 * cos(11.0 * lat);
+    return mix(float3(0.73, 0.46, 0.32), float3(1.0, 0.91, 0.67), matSat(b));
+  }
+  float b = 0.48 - 0.31 * p.y + 0.11 * wave + 0.44 * smoothstep(0.5, 1.0, p.y);
+  return mix(float3(0.13, 0.67, 0.77), float3(0.78, 1.0, 0.96), matSat(b));
+}
+
+float3 surfaceColor(float id, float3 n, float lon, float lat, float L, float t, float d) {
+  float cl = cos(lat);
+  float3 p = float3(sin(lon) * cl, sin(lat), cos(lon) * cl);
+  if (id == 3.0) { return matEarth(lon, lat, L, n.z, t, d); }
+  if (id == 0.0 || id == 13.0 || id == 14.0) { return matStar(id, p, n.z, t, d); }
+  if (id == 6.0 || id == 8.0 || id == 10.0 || id == 11.0) {
+    return matShade(matGas(id, p, lon, lat, t, d), L, n.z, d);
+  }
+  float g = matNoise(p, 3.3);
+  float detail = matNoise(p.zyx, 10.9);
+  float3 paint = float3(0.0);
+  float3 glow = float3(0.0);
+  if (id == 1.0 || id == 4.0) {
+    float2 rock = p.xy + p.z * float2(0.33, 0.29);
+    float pit = matPit(rock * 2.20 + 2.2) * mix(1.0, matPit(rock * 4.85 + 3.2), 0.63);
+    float tone = floor(matSat(g + 0.37 * (detail - 0.5)) * 5.0 + d) / 5.0;
+    if (id == 1.0) {
+      paint = mix(float3(0.42, 0.29, 0.26), float3(0.99, 0.83, 0.66), tone);
+      float basin = length(p - float3(-0.39, 0.42, 0.82)) + 0.055 * (detail - 0.5);
+      if (basin < 0.34) {
+        paint = mix(paint, float3(0.83, 0.50, 0.26), 0.55);
+        pit = 0.93 + 0.26 * smoothstep(0.26, 0.34, basin);
+      }
+    } else {
+      paint = mix(float3(0.43, 0.45, 0.55), float3(0.97, 0.96, 0.95), tone);
+      float mare = min(length(p - float3(-0.38, 0.38, 0.84)) - 0.38,
+                       length(p - float3(0.20, 0.12, 0.97)) - 0.27);
+      if (mare + 0.44 * (g - 0.5) + 0.22 * (detail - 0.5) < 0.0) { paint *= 0.61; pit = mix(pit, 1.0, 0.60); }
+      float2 ray = p.xy - float2(-0.14, -0.51);
+      if (p.z > 0.0 && length(ray) < 0.34) {
+        if (abs(ray.x*ray.y) < 0.002 || abs(ray.x*ray.x - ray.y*ray.y) < 0.005) { paint *= 1.20; }
+        if (length(ray) < 0.10) { pit = length(ray) < 0.057 ? 0.59 : 1.35; }
+      }
+    }
+    paint *= pit;
+  } else if (id == 2.0) {
+    float a = lon + 0.068 * t;
+    float silk = 14.0 * lat + 2.1 * sin(a * 2.0) * cl + 3.6 * g;
+    float b = 0.53 + 0.22 * sin(silk) + 0.09 * sin(silk * 3.0 + 1.4 * detail) + 0.24 * (g - 0.5);
+    paint = mix(float3(0.83, 0.45, 0.14), float3(1.0, 0.98, 0.75), matSat(b));
+  } else if (id == 5.0) {
+    paint = mix(float3(0.48, 0.11, 0.085), float3(1.0, 0.64, 0.37), g * 0.93 + 0.15 * detail);
+    float canyon = abs(p.y + 0.15 + 0.052 * sin(7.0 * p.x) + 0.13 * (detail - 0.5));
+    if (p.z > 0.0 && canyon < 0.068 - abs(p.x + 0.12) * 0.09) { paint *= 0.44; }
+    if (abs(p.y) > 0.82 + 0.11 * detail) { paint = float3(0.99, 0.89, 0.79); }
+  } else if (id == 7.0) {
+    paint = mix(float3(0.67, 0.51, 0.47), float3(1.0, 0.99, 0.88), matSat(g + 0.24));
+    float cut = abs(sin(6.0 * p.x - 4.0 * p.y + 1.1 * g) * cos(7.0 * p.z + 3.0 * p.y + detail));
+    if (cut < 0.087 + d * 0.05) { paint *= float3(0.72, 0.49, 0.43); }
+  } else if (id == 9.0) {
+    float b = 0.49 + 0.18 * sin(7.0 * lat + g) + 0.35 * g;
+    paint = mix(float3(0.72, 0.34, 0.08), float3(1.0, 0.78, 0.29), b);
+    if (p.y > 0.42 && g + 0.22 * detail < 0.53) { paint *= 0.44; }
+    float mist = 0.32 + 0.27 * cos(t * 0.22 + 5.0 * p.x + 4.0 * g);
+    paint = mix(paint, float3(1.0, 0.67, 0.25), mist);
+    glow = float3(0.07, 0.14, 0.24) * (1.0 - smoothstep(0.05, 0.34, n.z));
+  } else if (id == 12.0) {
+    paint = mix(float3(0.34, 0.16, 0.15), float3(0.94, 0.80, 0.69), matSat(g + 0.54 * (detail - 0.44)));
+    float x = p.x + 0.12;
+    float y = p.y - 0.52 * sqrt(abs(x)) + 0.22;
+    if (p.z > 0.0 && x*x + y*y < 0.137 + 0.022 * detail) { paint = float3(1.0, 0.93, 0.82); }
+  } else if (id == 15.0) {
+    float ribbon = sin(lat * 17.0 + g * 6.0 + 0.44 * sin(lon * 3.0 + t * 0.24));
+    paint = mix(float3(0.25, 0.08, 0.62), float3(0.81, 0.49, 1.0), matSat(g + 0.22 * ribbon));
+    if (abs(g - 0.52) < 0.042) { paint = mix(paint, float3(1.0, 0.61, 0.89), 0.63); }
+    float coast = smoothstep(0.55, 0.67, detail + 0.04 * ribbon);
+    glow = float3(0.09, 0.78, 0.73) * coast * matSat(-L * 3.0);
+  } else if (id == 18.0) {
+    // 55 Cancri e. Hot fissures under rafts of cooling basalt.
+    float lava = abs(g + (detail - 0.5) * 0.44 + 0.028 * sin(t * 0.74 + 8.0 * p.y) - 0.51);
+    float seam = 1.0 - smoothstep(0.012, 0.086, lava);
+    paint = mix(float3(0.13, 0.055, 0.09), float3(0.52, 0.13, 0.06), detail);
+    glow = mix(float3(0.76, 0.09, 0.015), float3(1.0, 0.89, 0.30), seam * seam) * (seam * 0.90 + 0.10);
+  } else if (id == 19.0) {
+    // HD 189733 b. Fast, narrow streams of light across deep cobalt clouds.
+    float a = lon + 0.25 * t;
+    float crosswind = lat - 0.34 * cos(a) * cl + 0.14 * g;
+    float streak = fb(float2(sin(a) * 2.0 + cos(a), 47.0 * crosswind + 0.75 * sin(t * 0.7)));
+    paint = mix(float3(0.018, 0.11, 0.36), float3(0.03, 0.91, 0.99), matSat(1.48 * streak - 0.24));
+    if (streak > 0.69 + d * 0.08) { paint = float3(0.74, 0.98, 1.0); }
+  } else if (id == 20.0) {
+    // WASP-12b. Very low albedo with a narrow incandescent dayside.
+    float edge = matSat(1.0 - n.z);
+    float heat = smoothstep(0.52, 1.03, L + edge * 0.54 + 0.19 * (detail - 0.5));
+    paint = mix(float3(0.044, 0.015, 0.08), float3(0.27, 0.04, 0.11), g);
+    glow = mix(float3(0.51, 0.02, 0.14), float3(1.0, 0.58, 0.36), edge) * heat;
+  } else if (id == 21.0) {
+    // Kepler-16b. Broad muted bands lit by a second, warmer light from the right.
+    float band = 0.45 + 0.31 * sin(11.0 * lat + 0.92 * g) + 0.46 * (detail - 0.5);
+    paint = mix(float3(0.26, 0.29, 0.39), float3(0.99, 0.87, 0.65), matSat(band));
+    float second = matSat(dot(n, float3(0.92, -0.24, 0.25)));
+    glow = paint * float3(0.99, 0.47, 0.18) * floor(second * 5.0 + d) / 5.0;
+  }
+  return clamp(matShade(paint, L, n.z, d) + glow, 0.0, 1.0);
+}

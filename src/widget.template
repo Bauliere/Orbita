@@ -1,0 +1,396 @@
+widget "Orbita" {
+  // Instagram @Bauliere_ · github.com/Bauliere/Orbita
+  // Based on Globe by @tuchnyak. Earth map: Natural Earth, NASA Blue Marble and city lights.
+@LICENSE@
+  meta { owl: 24; description: "@DESC@"; license: "MIT"; version: "0.5.0"; category: "fun" }
+  size: 3x3
+  minSize: 2x2
+  padding: 0
+  background: #060918
+@STRINGS@
+@ASSETS@
+@CONSTANTS@
+  source now = clock every 15s
+  source modes = android.modes
+  source bat = android.battery
+  source here = android.location
+  source alarm = android.alarm
+  source apps = android.apps
+  state geo = false persist
+  state city = "" persist
+  state draft = ""
+  let gps = geo && here.available && here.lat != null && here.lon != null
+  source weather = http(gps ? "https://wttr.in/${fixed(here.lat,1)},${fixed(here.lon,1)}?m&format=%t" : "https://wttr.in/${enc(city)}?m&format=%t") every 30m timeout 10s
+  let raw = replace(replace(replace(trim(weather ?? ""),"+",""),"°",""),"C","")
+  let temp = raw == "" || len(raw) > 5 ? -999 : num(raw,-999)
+  let tempLabel = (temp < -99 || temp > 99 ? "--" : str(round(temp))) + "°"
+  let timeLabel = fmtTime(now,"HH:mm",null,"en")
+  let dateLabel = fmtTime(now,"dd/MM/yy",null,"en")
+  let clockApp = first((apps ?? []).filter(a => a.profile == null && (contains(lower(a.package),"clock") || contains(lower(a.name),"reloj"))))
+  let weatherApp = first((apps ?? []).filter(a => a.profile == null && (contains(lower(a.package),"weather") || contains(lower(a.name),"clima") || contains(lower(a.name),"tiempo") || contains(lower(a.name),"weather"))))
+  let calApp = first((apps ?? []).filter(a => a.profile == null && (contains(lower(a.package),"calendar") || contains(lower(a.name),"calendar"))))
+  let hour = num(fmtTime(now,"H",null,"en"))
+  let dayKey = floor(parseTime(fmtTime(now,"yyyy-MM-dd",null,"en"),"yyyy-MM-dd","UTC")/86400) - (hour < 5 ? 1 : 0)
+  state lastDay = -1 persist
+  state route = 3 persist
+  state queue = shuffle(range(22).filter(j => j != 3)) persist
+  state turns = 0 persist
+  state pinned = -1 persist
+  state picked = -1 persist
+  state visited = [] persist
+  state dates = [] persist
+  state seenEvents = [] persist
+  state eventDates = [] persist
+  state arrival = 5
+  state quiet = false persist
+  state panel = 0
+  state angle = 0
+  state pitch = 0
+  state spin = 0
+  state held = false
+  state pulse = 0
+  state elapsed = 0
+  state kind = -1
+  state waitFor = 13
+  state phase = 0
+  state fake = false
+  state roll = 0
+  let id = pinned >= 0 ? pinned : picked >= 0 ? picked : route
+  let bodyName = str.names[id]
+  let caption = turns % 2 == 0 ? str.cap[id] : str.alt[id]
+  let light = quiet || modes.saver == true
+  let dayText = fmtTime(now,"dd/MM/yy",null,"en")
+  fps: held || abs(spin) > 3 ? 30 : light ? 4 : arrival < 5 || kind >= 0 || pulse > 0 ? 20 : 10
+  every frame {
+    if now > 0 && lastDay != dayKey {
+      if lastDay >= 0 && pinned < 0 {
+        if len(queue) == 0 {
+          turns = turns + 1
+          queue = shuffle(range(22))
+          if queue[0] == route { queue = flatten([drop(queue,1),[route]]) }
+        }
+        route = first(queue)
+        queue = drop(queue,1)
+      }
+      lastDay = dayKey
+      picked = -1
+      arrival = 0
+      angle = 0
+      pitch = 0
+      spin = 0
+      held = false
+      elapsed = 0
+      kind = -1
+      waitFor = 13
+    }
+    if now > 0 && !contains(visited,id) {
+      visited = flatten([visited,[id]])
+      dates = flatten([dates,[dayText]])
+    }
+    if arrival < 5 {
+      arrival = min(5,arrival+dt)
+    }
+    if pulse > 0 { pulse = max(0,pulse-dt*1.38) }
+    if !held {
+      angle = (angle + dt*(spin+deg(rates[id])*(quiet ? 0 : 1))+360)%360
+      spin = abs(spin)<1 ? 0 : spin*pow(0.18,dt)
+    }
+    if !quiet || kind >= 0 { elapsed = elapsed + dt }
+    if kind >= 0 {
+      phase = phase + dt/8
+      if !fake && phase >= 0.18 && !contains(seenEvents,kind) {
+        seenEvents = flatten([seenEvents,[kind]])
+        eventDates = flatten([eventDates,[dayText]])
+      }
+      if phase >= 1 { kind = -1; waitFor = random(18,42); phase = 0; fake = false }
+    } else if !light {
+      waitFor = waitFor - dt
+      if waitFor <= 0 {
+        roll = random(100)
+        kind = roll < 48 ? special[id] : roll < 68 ? 1 : roll < 85 ? 9 : roll < 94 ? random(5,8) : random(10,11)
+        phase = 0
+        fake = false
+      }
+    }
+  }
+  // Globe's subsolar longitude and declination, live UTC. Phase uses a mean synodic month.
+  let n = now/86400-10957.5
+  let sunG = rad((357.528+0.9856003*n)%360)
+  let lam = rad((280.460+0.9856474*n)%360+1.915*sin(sunG)+0.020*sin(2*sunG))
+  let eps = rad(23.439-0.0000004*n)
+  let sunDec = asin(sin(eps)*sin(lam))
+  let sunLon = atan2(cos(eps)*sin(lam),cos(lam))-rad((280.46061837+360.98564736629*n)%360)
+  let moon = rad(360*((now-947182440)/2551442.88%1))
+  let tz = fmtTime(now,"Z",null,"en")
+  let homeLon = (sub(tz,0,1) == "-" ? -1 : 1)*(num(sub(tz,1,3),0)+num(sub(tz,3,5),0)/60)*15
+  let lon = rad(angle+(id == 3 ? (gps ? here.lon : homeLon) : 0))
+  let lat = rad(clamp(pitch+(id == 3 ? (gps ? here.lat : 16) : 0),-78,78))
+  let journey = [id,radii[id],lon,lat]
+  let chrono = [elapsed,quiet ? 5 : arrival,kind,phase]
+  let lightDir = [sunLon,sunDec,moon,hour < 6 || hour > 18 ? 1 : 0]
+  let inputs = [gps ? rad(here.lon) : 0,gps ? rad(here.lat) : 3,bat.charging && !light ? 1 : 0,pulse]
+  let serial = "▦  "+pad(id+1,2,"0")+" / 22"
+  let kS = 200/max(120,min(screenWidth ?? 400,screenHeight ?? 400))
+  let showing = arrival < 4.4 && !quiet
+  component Sky(large = false) {
+    Box {
+      fill: true
+      align: center
+      background: #060918
+      Image { src: thumbs[id]; fill: true; fit: contain; label: bodyName }
+      Shader {
+        fill: true
+        fallback: transparent
+        uniforms: {world: world,scene: journey,timing: chrono,solar: lightDir,sensor: inputs}
+        code: """
+@SHADER@
+"""
+      }
+      if showing {
+        Canvas {
+          fill: true
+          let sz = min(width,height*1.15)
+          let fade = clamp((4.4-arrival)*1.6,0,1)
+          rect(0,height*0.66,width,height*0.34,fill: linear(0,height*0.66,0,height,[transparent,alpha(#060918,fade)]))
+          text(upper(bodyName),width/2,height*0.803,size: min(sz*0.067,width*1.15/len(bodyName)),align: center,letterSpacing: sz*0.009,bold: true,color: alpha(#fff5e5,fade*clamp((arrival-0.45)*2,0,1)))
+          text(caption,width/2,height*0.916,size: min(sz*0.046,width*1.58/len(caption)),align: center,color: alpha(#dce2ff,fade*clamp((arrival-1.15)*2,0,1)))
+        }
+      }
+      if !large {
+        Box {
+          fill: true
+          align: topEnd
+          onTap: { pulse = 1; panel = 0; screen() }
+          Text {
+            text: serial
+            font: mono
+            color: #dae5ff
+            fontSize: clamp((tileWidth ?? 200)*0.044,9,13)
+            padding: [10,9]
+            onTap: { panel = 1; screen() }
+          }
+        }
+      }
+    }
+  }
+  @DIGITS@
+  component Meter(labelText, tint, factor) {
+    Canvas {
+      fill: true
+      let px = min(width/(4*len(labelText)+2), height*factor)
+      for j in range(len(labelText)) {
+        sprite(get(digits,sub(labelText,j,j+1),digits["?"]),(width-(4*len(labelText)-1)*px)/2+j*4*px,(height-5*px)/2,px,palette: {a: tint})
+      }
+    }
+  }
+  Column {
+    fill: true
+    gap: 0
+    Sky { weight: 1; fill: width }
+    Spacer { height: 1; fill: width; background: mix(accent,background,0.44) }
+    Row {
+      fill: width
+      height: clamp((tileHeight ?? 205)*0.17,31,48)
+      gap: 0
+      background: background
+      Box {
+        weight: 35
+        fill: height
+        onTap: androidApp(alarm.app ?? (clockApp == null ? "com.google.android.deskclock" : clockApp.key))
+        Meter { labelText: timeLabel; tint: foreground; factor: 0.094 }
+      }
+      Box {
+        weight: 25
+        fill: height
+        onTap: { if weatherApp != null { androidApp(weatherApp.key) } else { panel = 3; draft = city; screen() } }
+        Meter { labelText: tempLabel; tint: accent; factor: 0.077 }
+      }
+      Box {
+        weight: 40
+        fill: height
+        onTap: { if calApp != null { androidApp(calApp.key) } else { url("https://calendar.google.com/") } }
+        Meter { labelText: dateLabel; tint: mix(foreground,accent,0.34); factor: 0.066 }
+      }
+    }
+  }
+  component Tab(tabId, tabLabel) {
+    Text {
+      text: tabLabel
+      padding: [6,12]
+      color: panel == tabId ? #ffffff : #9eb6dd
+      bold: panel == tabId
+      fontSize: 13
+      onTap: { panel = tabId; held = false; draft = city }
+    }
+  }
+  screen {
+    title: str.title
+    Column {
+      fill: true
+      background: #070b18
+      gap: 4
+      Row {
+        fill: width
+        justify: spaceEvenly
+        gap: 0
+        Tab { tabId: 0; tabLabel: str.view }
+        Tab { tabId: 1; tabLabel: str.atlas }
+        Tab { tabId: 2; tabLabel: str.journal }
+        Tab { tabId: 3; tabLabel: str.help }
+      }
+      if panel == 0 {
+        Box {
+          weight: 1
+          fill: width
+          onDrag: {
+            held = true
+            pulse = 1
+            spin = 0
+            angle = (angle-dx*kS+360)%360
+            pitch = clamp(pitch+dy*kS,-78,78)
+          }
+          onDragEnd: { held = false; spin = clamp(-vx*kS,-280,280) }
+          onTap: { angle = 0; pitch = 0; spin = 0; held = false; pulse = 1 }
+          Sky { large: true }
+        }
+        Column {
+          fill: width
+          padding: [14,6]
+          gap: 5
+          Row {
+            fill: width
+            align: center
+            Text { text: bodyName; weight: 1; fontSize: 20; color: #fff4dc; bold: true }
+            Text {
+              text: pinned >= 0 ? str.unpin : str.pin
+              color: #a7c9ff
+              padding: 10
+              onTap: { if pinned >= 0 { picked = pinned; pinned = -1 } else { pinned = id } }
+            }
+          }
+          Text { text: caption; color: #d9dff7; fontSize: 14 }
+          if diameters[id] > 0 {
+            Text { text: str.diam+" · "+fmtNum(diameters[id])+" km"; font: mono; fontSize: 12; color: #a7c9ff }
+            Canvas {
+              height: 32
+              fill: width
+              let scaleEarth = 12742/max(12742,diameters[id])
+              circle(15,16,12*diameters[id]/max(12742,diameters[id]),color: #e6d3b7)
+              if 12*scaleEarth >= 0.5 { circle(46,16,12*scaleEarth,color: #7ac5ff) }
+              text(str.earth+" × "+fixed(diameters[id]/12742,2),68,16,size: 12,color: #7ac5ff)
+            }
+          }
+          Text { text: kind >= 0 ? (fake ? str.fake+" · " : "")+str.labels[kind] : str.info; fontSize: 12; color: #abb5ce }
+          Row {
+            fill: width
+            justify: spaceBetween
+            Text { text: str.replay; color: #b3d0ff; padding: 10; onTap: { quiet = false; arrival = 0; angle = 0; pitch = 0; spin = 0; kind = -1; waitFor = 12 } }
+            Text { text: str.simulate; color: #b3d0ff; padding: 10; onTap: { panel = 2 } }
+            Text {
+              text: str.resume
+              color: #b3d0ff
+              padding: 10
+              onTap: { picked = -1; pinned = -1; spin = 0; angle = 0; pitch = 0; arrival = 0; kind = -1; waitFor = 13 }
+            }
+          }
+        }
+      } else if panel == 1 {
+        Column {
+          fill: true
+          scroll: true
+          gap: 10
+          padding: [12,8]
+          Text { text: str.guide; fontSize: 13; color: #b9c6e8 }
+          Grid {
+            columns: (screenWidth ?? 360) >= 520 ? 5 : 3
+            gap: 6
+            fill: width
+            for j in range(22) key j {
+              Column {
+                align: center
+                fill: width
+                padding: 4
+                background: j == id ? #263555 : #101529
+                radius: 8
+                onTap: {
+                  pinned = -1
+                  picked = j
+                  panel = 0
+                  held = false
+                  elapsed = 0
+                  angle = 0
+                  pitch = 0
+                  spin = 0
+                  arrival = 0
+                  kind = -1
+                  waitFor = 13
+                }
+                Image { src: thumbs[j]; fill: width; height: 78; fit: contain; label: str.names[j] }
+                Text { text: str.names[j]; fontSize: 12; minLines: 2; align: center; color: j == id ? #fff3d7 : #d8e3ff }
+              }
+            }
+          }
+        }
+      } else if panel == 2 {
+        Column {
+          fill: true
+          scroll: true
+          padding: 14
+          gap: 9
+          Text { text: str.visits+" · "+len(visited)+"/22"; color: #ffe5b0; fontSize: 19; bold: true }
+          Text { text: str.cycles+" · "+(turns+(len(queue)==0 ? 1 : 0)); color: #b9c6e8 }
+          Text { text: str.phen+" · "+len(seenEvents)+"/12"; color: #b9c6e8 }
+          for j in range(12) key j {
+            Row {
+              fill: width
+              align: center
+              Text { text: str.labels[j]; color: #dce6ff; weight: 1; fontSize: 14 }
+              Text { text: contains(seenEvents,j) ? eventDates[indexOf(seenEvents,j)] : "···"; fontSize: 11; color: #93add7 }
+              Text {
+                text: str.simulate
+                color: #abceff
+                padding: 9
+                onTap: { panel = 0; arrival = 5; kind = j; phase = 0; fake = true }
+              }
+            }
+          }
+          Text { text: str.day; color: #ffe5b0; fontSize: 17; bold: true }
+          for j in range(len(visited)) key j {
+            Row {
+              fill: width
+              align: center
+              Image { src: thumbs[visited[j]]; width: 45; height: 40 }
+              Text { text: str.names[visited[j]]; weight: 1; color: #dce6ff }
+              Text { text: dates[j]; font: mono; color: #a7c9ff }
+            }
+          }
+        }
+      } else {
+        Column {
+          fill: true
+          scroll: true
+          padding: 16
+          gap: 13
+          Text { text: str.speed+" · "+(quiet ? str.on : str.off); color: #b6d6ff; padding: 9; onTap: { quiet = !quiet; kind = -1; spin = 0 } }
+          Text { text: str.weather+" · "+tempLabel; fontSize: 18; color: #ffe3b3 }
+          Text { text: str.locInfo; color: #c4d0eb }
+          Text { text: gps ? str.location : city == "" ? str.useIP : city; color: #ffe3b3 }
+          Row {
+            fill: width
+            align: center
+            Input { text: draft; weight: 1; placeholder: str.city; color: #f3f5ff; onChange: draft = value; onSubmit: { geo = false; city = trim(value) } }
+            Text { text: str.save; color: #acd1ff; padding: 10; onTap: { geo = false; city = trim(draft) } }
+          }
+          Text {
+            text: str.location
+            color: #b6d6ff
+            padding: 10
+            onTap: { geo = true; if !here.granted { location("request") } }
+          }
+          Text { text: str.useIP; color: #b6d6ff; padding: 10; onTap: { geo = false; city = ""; draft = "" } }
+          Text { text: str.guide; color: #c4d0eb }
+        }
+      }
+    }
+  }
+}

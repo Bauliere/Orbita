@@ -1,0 +1,226 @@
+// Apparent source positions of the stars behind the lens.
+float2 spLens(float2 a, float r) {
+  return a * (1.0 - min(1.0, 1.44*r*r / max(0.01, dot(a,a))));
+}
+
+float3 spSunlet(float2 p, float r, float3 tint) {
+  float h = length(p) / r;
+  float core = 1.0 - smoothstep(0.62, 1.05, h);
+  float halo = 0.6 / (0.62 + h*h) + 0.22 * exp(-abs(h-1.0)*3.6);
+  return tint * halo + mix(tint,float3(1.0),0.62)*core;
+}
+
+// Coordinates are on the virtual pixel grid, with north at +y.
+float3 deepSky(float2 a, float2 c, float t, float id, float d) {
+  float2 p = floor(a) + float2(id * 31.0, id * 13.0);
+  float seed = h21(float2(id,2.0));
+  float band = abs(a.y - a.x*(seed-0.47)*1.5 + 25.0*sin(id*3.1+1.2));
+  float gas = fb(p * float2(0.038,0.053));
+  float dust = max(0.0, 1.0 - band*0.019 + (gas-0.61)*1.75);
+  float3 haze = mix(float3(0.05,0.095,0.19),float3(0.14,0.052,0.20),seed);
+  float3 rgb = float3(0.021,0.031,0.082) + haze*(floor(dust*7.0+d)/7.0);
+  float star = h21(p);
+  if (star > 0.994) {
+    float tint = h21(p+2.5);
+    float tw = sin(t*(0.7+tint*1.5)+tint*77.0);
+    float k = 0.36 + 0.43*h21(p+18.5) + 0.14*tw;
+    rgb = mix(float3(0.54,0.67,1.0),float3(1.0,0.86,0.74),tint)*k;
+  }
+  float2 block = floor(p/25.0);
+  if (h21(block+33.0) > 0.79) {
+    float key = h21(block+8.4);
+    float2 ctr = floor(19.0*float2(key,h21(block+15.8))) + 3.0;
+    float2 off = abs(p-block*25.0-ctr);
+    float md = off.x+off.y;
+    if (md < 0.5) rgb = float3(0.97,0.96,1.0);
+    else if (md < 1.5) rgb += float3(0.44,0.54,0.85)*(0.7+0.28*sin(t*1.7+key*23.0));
+  }
+  // Irregular intervals and an almost horizontal, fading trail.
+  float cycle = t/12.0 + seed;
+  float age = fract(cycle)*12.0;
+  if (age < 1.34) {
+    float pick = h21(float2(floor(cycle),id+3.0));
+    if (pick > 0.22) {
+      float2 dir = float2(pick<0.6?-0.903:0.903,-0.43);
+      float2 delta = a - floor(float2(0.0,4.0+pick*33.0)+dir*(age-0.6)*195.0);
+      float tail = -dot(delta,dir);
+      float crossDist = abs(delta.x*dir.y-delta.y*dir.x);
+      if (tail >= 0.0 && tail < 21.0 && crossDist < 0.65) {
+        float f = 1.0-tail/21.0;
+        rgb += mix(float3(0.31,0.57,1.0),float3(1.0,0.97,0.76),f*f)*f*f;
+      }
+    }
+  }
+  if (id == 7.0) {
+    // Europa, with the limb of Jupiter low in the light.
+    float2 jj = (a-float2(-93.0,70.0))/60.0;
+    float edge = dot(jj,jj);
+    if (edge < 1.0) {
+      float depth = sqrt(1.0-edge);
+      float y = 0.87*jj.y-0.36*jj.x+0.18*depth;
+      float stripe = 0.5 + 0.35*sin(29.0*y+gas*2.0) + 0.15*sin(y*72.0+0.16*t);
+      float3 j = mix(float3(0.41,0.20,0.17),float3(0.92,0.78,0.61),stripe);
+      rgb = j * (0.16+0.48*depth) + float3(0.06,0.052,0.12);
+    }
+  } else if (id == 9.0) {
+    // Looking up through Titan's haze at a distant arc of Saturn's rings.
+    float dist = length(a-float2(49.0,-195.0));
+    if (dist > 251.0 && dist < 265.0 && abs(dist-258.0)>1.25) {
+      rgb += float3(0.26,0.17,0.12)*(0.36+0.5*h21(float2(floor(dist),2.0)));
+    }
+  } else if (id == 21.0) {
+    float phase = t*0.084;
+    float2 sep = float2(11.0*cos(phase),5.0*sin(phase)-3.0*cos(phase));
+    float2 k = a - float2(-39.0,39.0);
+    rgb += spSunlet(k + floor(sep*0.35),4.4,float3(1.0,0.66,0.24));
+    rgb += spSunlet(k - floor(sep),2.3,float3(1.0,0.25,0.09));
+  }
+  return min(rgb,float3(1.0));
+}
+
+// Photons from the accretion flow. The approaching edge is hotter and brighter.
+float3 spFlow(float layer, float side, float t, float d) {
+  float shear = side*4.0 + 1.8*sin(layer*13.0-t*0.43);
+  float threads = sin(layer*47.0+shear-t*1.4) + 0.6*sin(layer*83.0-shear+t*0.9);
+  float heat = clamp(1.02 - layer*0.76 - side*0.18 + 0.066*threads,0.0,1.0);
+  float3 cool = mix(float3(0.24,0.04,0.13),float3(1.0,0.40,0.12),smoothstep(0.0,0.64,heat));
+  float3 hot = mix(cool,float3(1.0,0.98,0.77),smoothstep(0.5,1.0,heat));
+  return hot * (0.90 + 0.08*threads + 0.10*d - 0.16*side);
+}
+
+float3 spHole(float2 q, float t, float d, float3 sky) {
+  float tilt = 0.20 + 0.046*sin(t*0.19);
+  float x = q.x*cos(tilt)+q.y*sin(tilt);
+  float y = q.y*cos(tilt)-q.x*sin(tilt);
+  float rho = max(length(q),0.0001);
+  float side = x/rho;
+  float3 outc = rho < 1.0 ? float3(0.003,0.005,0.018) : sky;
+  if (rho > 4.7) return sky;
+
+  // The far half of the disk is magnified above the shadow. Its underside
+  // appears below the shadow as a much thinner secondary image.
+  float elevation = 0.15+0.031*sin(0.23*t);
+  float layer = (rho-1.045) / (y > 0.0 ? 0.90 : 0.32);
+  float3 amber = float3(1.0,0.39,0.12);
+  float rim = abs(rho-1.013);
+  outc += amber * (0.64*exp(-rim*25.0)+0.16*exp(-rim*4.0));
+  if (rim < 0.028) outc += float3(1.0,0.84,0.58)*0.84;
+  if (layer > 0.0 && layer < 1.15) {
+    float alpha = smoothstep(0.0,0.075,layer)*(1.0-smoothstep(0.4,1.15,layer));
+    alpha *= y > 0.0 ? 1.0 : 0.57;
+    outc = mix(outc,spFlow(layer,side,t,d),alpha);
+  }
+  // The near half passes in front of the horizon. A shallow vertical density
+  // profile keeps its incandescent edge visible on a coarse pixel grid.
+  float ring = length(float2(x,y/elevation));
+  float front = smoothstep(-0.1,0.08,-y+0.027);
+  float thickness = elevation*sqrt(max(0.0,1.23*1.23-x*x));
+  float dist = abs(y+thickness);
+  float taper = 1.0-smoothstep(1.5,4.05,abs(x));
+  outc += amber * taper * 0.32*exp(-dist*4.3);
+  if (ring < 4.12 && ring > 0.86) {
+    float s = (ring-1.15)/2.95;
+    float density = smoothstep(0.86,1.25,ring)*(1.0-smoothstep(0.38,1.0,s));
+    float3 plasma = spFlow(max(0.0,s),x/max(ring,0.01),t+3.8,d);
+    outc = mix(outc,plasma,density*front);
+  }
+  outc += float3(1.0,0.68,0.32)*exp(-dist*24.0)*taper*0.63;
+  return min(outc,float3(1.0));
+}
+
+float3 spMagnetar(float2 q, float t, float d, float3 sky) {
+  float rho = length(q);
+  if (rho > 3.65) return sky;
+  float tilt = 0.46 + 0.10*sin(t*0.74);
+  float x = q.x*cos(tilt)-q.y*sin(tilt);
+  float y = q.y*cos(tilt)+q.x*sin(tilt);
+  float pulse = 0.5+0.5*cos(t*1.55);
+  float3 ice = float3(0.28,0.87,1.0);
+  float3 blue = float3(0.15,0.27,1.0);
+  float3 lilac = float3(0.75,0.39,1.0);
+  float3 outc = sky+blue*(0.18+0.17*pulse)*exp(-1.7*abs(rho-1.0));
+  if (rho <= 1.0) {
+    float depth = sqrt(1.0-rho*rho);
+    float grains = fb(float2(x,y)*4.0+float2(0.31*t,depth*2.0));
+    float light = 0.6*grains+0.45*depth+0.10*y;
+    light = floor(light*8.0+d)/8.0;
+    outc = mix(blue,ice,smoothstep(0.12,0.64,light));
+    outc = mix(outc,float3(0.98,1.0,1.0),smoothstep(0.44,0.85,light));
+    outc += ice*smoothstep(0.88,1.0,rho);
+  } else if (rho < 3.28) {
+    // Dipolar field lines obey r = L sin²(theta). Isolate a few shells,
+    // then move the plasma independently along them from pole to pole.
+    float v = y/rho;
+    float sint2 = x*x/(rho*rho);
+    float shell = rho/max(sint2,0.01) + 0.079*sin(2.0*t+v*4.0+x);
+    float path = v*6.0+t*1.9+shell*3.0;
+    float blink = 0.65+0.35*sin(path);
+    float arc = min(abs(shell-1.46),min(abs(shell-2.09),abs(shell-2.87)));
+    float weight = 0.033 + abs(v)*0.13;
+    float glow = exp(-arc/(3.5*weight));
+    float stroke = 1.0-smoothstep(weight*0.27,weight*1.6,arc);
+    float3 wire = mix(ice,lilac,clamp(0.43*(shell-1.38)+0.23*v,0.0,1.0));
+    outc += wire*(stroke*blink + glow*0.23)*(0.91+0.14*d);
+    outc += ice*0.44*exp(-12.0*(rho-1.0));
+  }
+  // Narrow beams and soft cones, with no abrupt luminance changes.
+  float pole = abs(y);
+  float jet = smoothstep(0.6,0.96,pole)*(1.0-smoothstep(1.3,3.47,pole));
+  float width = 0.07 + 0.16*max(0.0,pole-1.0);
+  float ray = exp(-abs(x)/width);
+  outc += (ice*ray*1.2 + blue*ray*ray + float3(0.90,0.86,1.0)*exp(-abs(x)*12.0))*jet*(0.68+0.37*pulse);
+  return min(float3(1.0),outc);
+}
+
+float3 exotic(float id, float2 a, float r, float t, float d, float3 sky) {
+  float2 q = a/max(1.0,r);
+  if (id == 16.0) return spHole(q,t,d,sky);
+  if (id == 17.0) return spMagnetar(q,t,d,sky);
+  return sky;
+}
+
+float3 rings(float id, float2 q, float t, float d, float3 color) {
+  if (id != 8.0 && id != 10.0) return color;
+  bool sat = id == 8.0;
+  float openAngle = sat ? 0.316 : 0.254;
+  float cs = sqrt(1.0-openAngle*openAngle);
+  float radius2 = dot(q,q);
+  float3 sunDir = float3(-0.768,0.48,0.424);
+  float3 outc = color;
+  if (radius2 <= 1.0) {
+    // Trace a ray from the globe to the ring plane for the contact shadow.
+    if (q.y >= 0.0) return color;
+    float3 surf = float3(q,sqrt(1.0-radius2));
+    float3 normal = float3(0.0,cs,openAngle);
+    float u = -dot(surf,normal)/dot(sunDir,normal);
+    if (u > 0.0 && sat) {
+      float h = length(surf+u*sunDir);
+      float shadow = smoothstep(1.23,1.48,h)*(1.0-smoothstep(2.08,2.30,h));
+      shadow *= smoothstep(0.0,0.07,abs(h-1.82));
+      outc *= 1.0-0.42*shadow;
+    }
+  }
+  float rr = length(float2(q.x,q.y/openAngle));
+  if (rr < 1.19 || rr > 2.25) return outc;
+  float3 pos = float3(q,-q.y*cs/openAngle);
+  float depth = max(0.0,-dot(pos,sunDir));
+  float shade = smoothstep(0.83,1.08,rr*rr-depth*depth);
+  if (sat) {
+    // C, B, Cassini division and A. Narrow spokes drift along the orbit.
+    if (rr>1.776 && rr<1.875) return outc;
+    float grit = h21(float2(floor(rr*88.0),2.1));
+    float w = 0.81+0.12*grit+0.065*sin(43.0*rr);
+    w += 0.04*d + 0.035*sin(t*0.53 + 6.0*q.x + 12.0*q.y);
+    if (rr < 1.42) w *= 0.57;
+    if (rr > 1.87) w *= 0.83;
+    if (abs(rr-2.142)<0.021) w *= 0.56;
+    if (rr>2.21 || abs(rr-1.75)<0.026) w += 0.15;
+    float3 ice = mix(float3(0.32,0.20,0.25),float3(1.0,0.92,0.72),clamp(w,0.0,1.0));
+    ice *= mix(float3(0.38,0.32,0.47),float3(1.0),shade);
+    return mix(outc,ice,rr<1.42?0.72:0.99);
+  }
+  float arc = min(abs(rr-1.36),min(abs(rr-1.52),abs(rr-1.767)));
+  float weight = 1.0-smoothstep(0.015,0.051,arc);
+  float3 ice = mix(float3(0.24,0.55,0.61),float3(0.78,1.0,0.96),smoothstep(1.52,1.78,rr));
+  return mix(outc,ice,weight*(0.48+0.47*shade));
+}

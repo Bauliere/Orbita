@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+*.class
+node_modules/
+src/stills.json
+docs/[0-9]*.png
