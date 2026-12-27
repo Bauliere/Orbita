@@ -10,10 +10,10 @@ if(/Android/i.test(navigator.userAgent)){
  $('#backup').hidden=false
 }
 const es=locale==='es'
-$('#sub').textContent=es?'Un cielo distinto cada mañana. Gira los astros con el dedo y descubre los 25 destinos de tu observatorio.':'A different sky each morning. Spin each world with a touch and discover all 25 destinations in your observatory.'
+$('#sub').textContent=es?'Gira un planeta con el dedo. Combina 29 astros y 13 cielos.':'Spin a planet with your finger. Pair 29 objects with 13 skies.'
 $('#browse span').textContent=L.atlas+' + '+L.backdrop
 $('#how span').textContent=$('#guide h2').textContent=es?'Cómo explorar':'How to explore'
-$('#instructions').textContent=es?'Elige un astro o un fenómeno en los selectores. Abre el atlas para elegir un fondo, mezclar el cielo y el destino o fijar un astro. Las simulaciones no cuentan como avistamientos.':'Choose a destination or a phenomenon below. Open the atlas to choose a sky, shuffle both or pin your destination. Simulations do not count as sightings.'
+$('#instructions').textContent=es?'Toca el contador para elegir un astro y su cielo. Para ver la sizigia estelar elige Kepler-16b o Sirio A y abre Fenómenos.':'Tap the counter to choose an object and its sky. For a stellar syzygy, choose Kepler-16b or Sirius A and open Phenomena.'
 $('#how').onclick=()=>{$('#guide').showModal();$('#guide').scrollTop=0}
 for(const b of all('.close')){
  b.setAttribute('aria-label',es?'Cerrar':'Close')
@@ -54,13 +54,13 @@ pixelTitle()
 const atlasDialog=$('#explore')
 function openAtlas(){setTab(0);atlasDialog.showModal();atlasDialog.scrollTop=0}
 $('#browse').onclick=openAtlas
-$('#destination').setAttribute('aria-label',es?'Destino':'Destination')
+$('#destination').setAttribute('aria-label',L.objects)
 $('#effect').setAttribute('aria-label',L.events)
 
 L.names.forEach((label,i)=>$('#destination').add(new Option(label,i)))
 $('#destination').onchange=e=>pick(+e.target.value)
 $('#effect').onchange=e=>{if(+e.target.value>=0)play(+e.target.value,true);e.target.value='-1'}
-for(const i of [3,8,16,22,15]){
+for(const i of [3,8,16,23,26]){
  const el=document.createElement('button'),im=new Image()
  el.title=L.names[i];el.dataset.index=i
  im.src='data:image/png;base64,'+DATA.thumbs[i];im.alt=el.title;el.append(im)
@@ -69,55 +69,30 @@ for(const i of [3,8,16,22,15]){
 const key='bauliere.orbita.05'
 const ids=DATA.cards.map((_,i)=>i)
 const pad=n=>String(n).padStart(2,'0'), day=d=>Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000-(d.getHours()<5?1:0)
-function shuffle(order){
- for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
- return order
-}
-const state={route:3,queue:shuffle(ids.filter(i=>i!==3)),date:day(new Date()),pin:-1,pick:-1,visits:{},events:{},cycles:0,skies:[...DATA.homeSky],mixSkies:false,rollSky:-1,skyOwner:-1,skyDay:-1,edition:ids.length}
-try{const old=JSON.parse(localStorage.getItem(key));if(old&&ids.includes(old.route)){
- Object.assign(state,old)
- if(!old.edition)state.queue.unshift(...shuffle(ids.slice(22)))
-}}catch{}
+const state={selected:3,date:day(new Date()),skies:[...DATA.homeSky],mixSkies:false,rollSky:-1,skyOwner:-1,skyDay:-1}
+try{
+ const old=JSON.parse(localStorage.getItem(key))||{}
+ state.selected=[old.selected,old.pin,old.pick,old.route,3].find(i=>ids.includes(i))
+ state.skies=DATA.homeSky.map((sky,i)=>L.skies[old.skies?.[i]]?old.skies[i]:sky)
+ state.mixSkies=!!old.mixSkies
+ if(L.skies[old.rollSky])Object.assign(state,{rollSky:old.rollSky,skyOwner:old.skyOwner,skyDay:old.skyDay})
+}catch{}
 function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch{}}
 const sky=$('#sky'),text=$('#title'),motion=matchMedia('(prefers-reduced-motion: reduce)')
-let id=3,skyIndex=DATA.homeSky[3],tab=0,last=0,angle=0,pitch=0,spin=0,arrival=0,elapsed=0,eventId=-1,phase=0,demo=false,delay=13,draw,failed=false,impulse=0,drag=null,tipUntil=0
+let id=3,skyIndex=DATA.homeSky[3],tab=0,last=0,angle=0,pitch=0,spin=0,arrival=0,elapsed=0,eventId=-1,phase=0,delay=13,draw,failed=false,drag=null,tipUntil=0
 const dateText=d=>[pad(d.getDate()),pad(d.getMonth()+1),pad(d.getFullYear()%100)].join('/')
-function nextDay(){
- if(state.pin>=0)return
- if(!state.queue.length){
-   state.queue=shuffle(ids.slice());state.cycles++
-   if(state.queue[0]===state.route)state.queue.push(state.queue.shift())
- }
- state.route=state.queue.shift();state.pick=-1
- change(state.route)
-}
 function checkDate(){
  const today=day(new Date())
- if(today!==state.date){state.date=today;if(state.pin<0)nextDay();else{syncSky();refresh()}save()}
-}
-function logbook(){
- const box=$('#log');box.replaceChildren()
- const group=(heading,obj,labels)=>{
-   const h=document.createElement('h2');h.textContent=heading+' · '+Object.keys(obj).length+' / '+labels.length;box.append(h)
-   for(const [key,date] of Object.entries(obj)){
-     const el=document.createElement('button'),value=document.createElement('span')
-     el.className='logrow';value.textContent=date
-     el.disabled=obj===state.events&&!DATA.event[id].includes(+key)
-     el.append(labels[key],value);el.onclick=()=>obj===state.visits?pick(+key):play(+key,true);box.append(el)
-   }
- }
- group(L.visits,state.visits,L.names);group(L.phen,state.events,L.labels)
- const t=document.createElement('h2');t.textContent=L.cycles+' · '+(state.cycles+(!state.queue.length?1:0));box.append(t)
+ if(today!==state.date){state.date=today;syncSky();refresh();save()}
 }
 function setTab(n){
- tab=n;['atlas','events','log','skies'].forEach((name,i)=>{$('#'+name).hidden=i!==n;all('nav button')[i].setAttribute('aria-pressed',i===n)})
- $('#desc').textContent=[L.guide,locale==='es'?'Elige un fenómeno para simularlo. La bitácora solo registra los que aparecen por sí solos.':'Pick a phenomenon to simulate it. Only spontaneous sightings go in the logbook.',L.data,''][n]
- $('#details').hidden=$('#pairing').hidden=n!==0
- $('#desc').hidden=n===3
- if(n===2)logbook()
+ tab=n
+ ;['atlas','skies'].forEach((name,i)=>{$('#'+name).hidden=i!==n;all('nav button')[i].setAttribute('aria-pressed',i===n)})
+ $('#details').hidden=$('#pairing').hidden=$('#desc').hidden=n!==0
+ $('#desc').textContent=L.info
 }
 function intoView(){atlasDialog.close();if(innerWidth<=800&&$('.tile').getBoundingClientRect().top<0)$('.machine').scrollIntoView({block:'start'})}
-function pick(i){state.pin=-1;state.pick=i;change(i);intoView()}
+function pick(i){change(i);intoView()}
 function syncSky(force=false){
  if(state.mixSkies&&(force||state.skyOwner!==id||state.skyDay!==state.date||state.rollSky<0)){
    state.rollSky=(skyIndex+1+Math.floor(Math.random()*(DATA.backs.length-1)))%DATA.backs.length
@@ -130,13 +105,13 @@ function chooseSky(i){
 }
 function skyURL(i){return 'url(data:image/png;base64,'+DATA.backs[i]+')'}
 function refresh(){
- const card=DATA.cards[id],name=L.names[id],line=state.cycles%2?L.alt[id]:L.cap[id]
+ const card=DATA.cards[id],name=L.names[id],line=L.cap[id]
  $('#counter span').textContent=pad(id+1)+' / '+ids.length
  $('#counter').title=L.touch
  $('#name').textContent=$('#title strong').textContent=name
  $('#title strong').className=name.length>18?'wide':name.length>12?'long':''
  $('#title span').textContent=line
- $('#fact').textContent=state.cycles%2?L.cap[id]:L.alt[id]
+ $('#fact').textContent=L.alt[id]
  $('#source').href=card.ref;$('#source').hidden=!card.ref
  sky.setAttribute('aria-label',name+' · '+line)
  $('.viewport').style.backgroundImage='url(data:image/png;base64,'+DATA.thumbs[id]+'),'+skyURL(skyIndex)
@@ -147,7 +122,6 @@ function refresh(){
  all('#skylist button').forEach((b,i)=>b.setAttribute('aria-pressed',skyIndex===i))
  const available=DATA.event[id]
  $('#effect').replaceChildren(new Option(L.events,'-1'),...available.map(i=>new Option(L.labels[i],i)))
- all('#events button').forEach((b,i)=>b.hidden=!available.includes(i))
  all('#looks button,#atlas button').forEach(b=>{
    const i=+b.dataset.index
    b.firstChild.style.backgroundImage=skyURL(i===id?skyIndex:state.skies[i])
@@ -160,39 +134,28 @@ function refresh(){
   }
   $('#diam').append('ø '+card.diam+' · '+L.earth+' × '+ratio.toLocaleString(locale,{maximumFractionDigits:2}))
  }
- $('#pin span').textContent=state.pin>=0?L.unpin:L.pin
- $('#nd').title=state.pin>=0?L.unpin:L.next
- $('#resume').hidden=state.pin<0&&state.pick<0
+ $('#nd span').textContent=L.next
  $('#destination').value=String(id)
- $('#nd span').textContent=state.pin>=0?L.unpin:L.next
  all('#looks button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.index===id))
  all('#atlas button').forEach((b,i)=>b.setAttribute('aria-pressed',i===id))
- if(tab===2)logbook()
  notice()
 }
 function notice(){
  if(performance.now()<tipUntil)return
  $('#stat').textContent=failed?L.lite:eventId>=0?L.labels[eventId].toUpperCase():'OMA · '+L.names[id].toUpperCase()
- all('#events button').forEach((b,i)=>b.setAttribute('aria-pressed',eventId===i))
 }
 function change(i){
- id=i;syncSky();angle=pitch=spin=elapsed=phase=0;arrival=motion.matches?2:0;eventId=-1;delay=13;tipUntil=0
- if(!state.visits[i])state.visits[i]=dateText(new Date())
+ state.selected=id=i;syncSky();angle=pitch=spin=elapsed=phase=0;arrival=motion.matches?2:0;eventId=-1;delay=13;tipUntil=0
  save();refresh()
 }
 function play(i,manual){
  if(!DATA.event[id].includes(i))return
- eventId=i;phase=0;demo=manual;arrival=5;tipUntil=0;notice()
+ eventId=i;phase=0;arrival=5;tipUntil=0;notice()
  if(manual)intoView()
 }
 L.names.forEach((name,i)=>{
  const b=document.createElement('button'),img=new Image()
  b.dataset.index=i;img.alt='';img.src='data:image/png;base64,'+DATA.thumbs[i];b.append(img,name);b.onclick=()=>pick(i);$('#atlas').append(b)
-})
-L.labels.forEach((label,i)=>{
- const b=document.createElement('button')
- b.innerHTML='<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>'
- b.append(label);b.onclick=()=>play(i,true);$('#events').append(b)
 })
 all('nav button').forEach((b,i)=>b.onclick=()=>setTab(i))
 L.skies.forEach((name,i)=>{
@@ -200,7 +163,7 @@ L.skies.forEach((name,i)=>{
  img.alt='';img.src='data:image/png;base64,'+DATA.backs[i]
  button.append(img,name);button.onclick=()=>chooseSky(i);$('#skylist').append(button)
 })
-$('#currentSky').onclick=()=>{setTab(3);$('#randomSky').focus()}
+$('#currentSky').onclick=()=>{setTab(1);$('#randomSky').focus()}
 $('#resetSky').onclick=()=>chooseSky(DATA.homeSky[id])
 $('#randomSky').onclick=()=>{
  state.mixSkies=!state.mixSkies;syncSky(true);save();refresh()
@@ -210,22 +173,30 @@ $('#mixPair').onclick=()=>{
  pick((id+1+Math.floor(Math.random()*(ids.length-1)))%ids.length)
 }
 $('#counter').onclick=openAtlas
-$('#nd').onclick=()=>{if(state.pin>=0){$('#pin').click();return}nextDay();intoView()}
-$('#resume').onclick=()=>{state.pin=state.pick=-1;change(state.route);intoView()}
-
-
-$('#replay').onclick=()=>{change(id);arrival=0;intoView()}
-$('#pin').onclick=()=>{if(state.pin>=0){state.pick=state.pin;state.pin=-1}else state.pin=id;save();refresh();intoView()}
-sky.onpointerdown=e=>{if(!e.isPrimary)return;sky.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,at:performance.now(),dist:0};spin=0;impulse=1}
+$('#nd').onclick=()=>pick((id+1)%ids.length)
+sky.onpointerdown=e=>{
+ if(!e.isPrimary||e.button!==0)return
+ sky.setPointerCapture(e.pointerId)
+ drag={x:e.clientX,y:e.clientY,at:performance.now(),dist:0};spin=0
+}
 sky.onpointermove=e=>{
  if(!drag||!e.isPrimary)return
  const dx=e.clientX-drag.x,dy=e.clientY-drag.y,at=performance.now()
- angle-=dx*3.6/sky.clientWidth;pitch=Math.max(-1.32,Math.min(1.32,pitch+dy*3.6/sky.clientWidth))
- spin=Math.max(-4,Math.min(4,-dx*3600/sky.clientWidth/Math.max(12,at-drag.at)))
- drag={x:e.clientX,y:e.clientY,at,dist:drag.dist+Math.abs(dx)+Math.abs(dy)}
+ if(!dx&&!dy)return
+ const scale=3.84/Math.min(sky.clientWidth,sky.clientHeight)
+ angle-=dx*scale
+ pitch=Math.max(-1.36,Math.min(1.36,pitch+dy*scale))
+ spin=Math.max(-2.53,Math.min(2.53,-dx*scale*550/Math.max(12,at-drag.at)))
+ drag={x:e.clientX,y:e.clientY,at,dist:drag.dist+Math.hypot(dx,dy)}
+ if(drag.dist>4)arrival=5
 }
-sky.onpointerup=e=>{if(drag&&drag.dist<4){angle=pitch=spin=0;impulse=1}drag=null}
-sky.onpointercancel=sky.onlostpointercapture=()=>{drag=null}
+sky.onpointerup=e=>{
+ if(!drag||!e.isPrimary)return
+ if(drag.dist<4){angle=pitch=spin=0;arrival=motion.matches?2:0}
+ if(performance.now()-drag.at>90||motion.matches)spin=0
+ drag=null
+}
+sky.onpointercancel=sky.onlostpointercapture=()=>{if(drag){drag=null;spin=0}}
 const glyphs=['111101101101111','010110010010111','111001111100111','111001111001111','101101111001001','111100111001111','111100111101111','111001001001001','111101111101111','111101111001111','000010000010000','001001010100100','010101010000000']
 function strip(){
  let d=new Date(),tm=pad(d.getHours())+':'+pad(d.getMinutes()),date=dateText(d)
@@ -259,13 +230,11 @@ function frame(at){
  if(tipUntil&&at>=tipUntil){tipUntil=0;notice()}
  checkDate()
  if(!motion.matches||eventId>=0)elapsed+=dt
- if(!drag){angle+=dt*(spin+(motion.matches?0:DATA.spin[id]));spin*=Math.pow(.18,dt)}
- impulse=Math.max(0,impulse-dt*1.38)
+ if(!drag){angle+=dt*(spin+(motion.matches?0:DATA.spin[id]));spin*=Math.pow(.035,dt)}
  if(eventId>=0){
   phase+=dt/8
-  if(!demo&&phase>=.18&&!state.events[eventId]){state.events[eventId]=dateText(new Date());save();if(tab===2)logbook()}
   if(phase>=1){eventId=-1;delay=18+Math.random()*24;phase=0;notice()}
- }else if(!motion.matches&&!failed&&(delay-=dt)<=0){
+ }else if(!motion.matches&&!drag&&!failed&&(delay-=dt)<=0){
   const x=Math.random(),allowed=DATA.event[id]
   const pool=allowed.filter(i=>(i===10||i===11)===(x>=.94))
   play(x<.48?allowed[0]:pool[Math.floor(Math.random()*pool.length)],false)
@@ -275,10 +244,10 @@ function frame(at){
  $('#title strong').style.opacity=clamp((arrival-.45)*2)
  $('#title span').style.opacity=clamp((arrival-1.15)*2)
  const now=new Date(),lon=angle-(id===3?now.getTimezoneOffset()/4*rad:0),lat=Math.min(1.36,Math.max(-1.36,pitch+(id===3?16*rad:0)))
- if(draw)draw([id,DATA.r[id],lon,lat],[elapsed,arrival,eventId,phase],light(now),[0,3,0,impulse],skyIndex)
+ if(draw)draw([id,DATA.r[id],lon,lat],[elapsed,arrival,eventId,phase],light(now),[0,3,0,0],skyIndex)
 }
 setTab(0);strip();setInterval(strip,10000)
-checkDate();change(state.pin>=0?state.pin:state.pick>=0?state.pick:state.route)
+change(state.selected)
 requestAnimationFrame(frame)
 createOrbit(sky).then(fn=>{draw=fn}).catch(err=>{console.warn(err);failed=true;sky.style.opacity=0;notice()})
 sky.addEventListener('webglcontextlost',e=>{e.preventDefault();draw=null;failed=true;sky.style.opacity=0;notice()})

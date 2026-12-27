@@ -1,36 +1,29 @@
 # Orbita
 
-[Interactive demo](https://bauliere.github.io/Orbita/) · [Español](README.es.md) · [Download Orbita.owl](https://github.com/Bauliere/Orbita/releases/download/v0.7.0/Orbita.owl)
+[Interactive demo](https://bauliere.github.io/Orbita/) · [Español](README.es.md) · [Download Orbita.owl](https://github.com/Bauliere/Orbita/releases/download/v0.8.0/Orbita.owl)
 
-A 3×3 pixel-art observatory for OmaLauncher by [Bauliere](https://github.com/Bauliere). Explore 25 destinations, 12 skies and 17 phenomena. Version 0.7.0 is available for testing.
+A 3×3 pixel-art observatory for OmaLauncher by [Bauliere](https://github.com/Bauliere). Explore 29 objects, 13 skies and 18 phenomena in version 0.8.0.
 
-![Three nebulae, the black hole, magnetar and four exoplanets in the browser preview](docs/atlas.png)
+![Earth, Saturn, Kepler-186 f, Kepler-16b, TOI-700 d and the Pillars of Creation](docs/atlas.png)
 
 ## Android
 
 With OmaLauncher installed, open the demo on Android, tap **Open in OmaLauncher** and review the import. If the browser blocks long links, download the widget and copy it to `~/.config/omalauncher/widgets/orbita.owl` in the launcher's Linux environment. Requires OWL 24. Android 13+ with runtime shaders supports animated skies. Earlier versions display stills.
 
-- Start on Earth. The first visible visit after 05:00 local time advances the itinerary one stop, even if you missed several days. The route covers all 25 destinations before repeating, including the Ring Nebula, Pillars of Creation and Crab Nebula.
-- Tap the counter for the atlas. Manual selections last until 05:00. You can pin a destination, unpin it or resume the route.
-- Tap the sky to open the observatory. Drag to spin, tap to recenter or replay the arrival. The logbook records first visits and spontaneous sightings. Manual simulations stay out of the logbook.
-- Tap the local time, temperature and date for the corresponding apps. App detection depends on the device. If no weather app is found the temperature opens settings.
-- Spanish phones get Spanish text. Other languages default to English. The web demo also has a language switch, mock temperature and a Next day simulator. Progress is separate.
+- Drag the object directly on the tile. Hold still to pause rotation. A tap recenters the view and replays the title.
+- Tap the counter, choose an **Object** and go back home. The selection stays until you change it. Under **Skies**, choose a backdrop for each object or shuffle skies at 05:00 and when you switch objects.
+- Tap the time, temperature or date for the corresponding app. If no weather app is found, the temperature opens settings.
+- The web demo has a **Next** button and sample weather. Spanish devices get Spanish text. All other languages default to English.
 
-## Choose a backdrop
+## What to look for
 
-Tap the counter and open **Atlas → Skies**. Each destination remembers its own backdrop. Choose Solar System, Milky Way, Orion, Helix, Lagoon, Spiral galaxy, Star cluster, Deep space, Violet veil, Copper dust, Sombrero Galaxy or Emerald Bubble.
+Choose **Kepler-16b** or **Sirius A** to see the **stellar syzygy**. Try it under **Phenomena** on the web or **Settings** in the widget. The **Constellations** sky traces Cassiopeia, Orion and the Big Dipper. The [allowed phenomena](src/phenomena.json) follow the selected object.
 
-Tap **Shuffle both** once for a surprise destination and sky. **Shuffle skies** then picks a new backdrop whenever the day or destination changes. Your saved choices and daily route stay intact. To stop shuffling, choose a sky or tap **Default**. The latter restores this destination’s original sky.
-
-## Observations
-
-Both spontaneous sightings and manual simulations follow the [list of phenomena for each destination](src/phenomena.json). Look for dust storms on Mars, accretion flares at the black hole and light echoes in the nebulae. Changing the backdrop leaves these possibilities unchanged.
-
-Earth’s light uses a solar approximation. The Moon uses a mean phase cycle. The framing compresses size differences. The skies are artistic backdrops, unsuitable for star navigation. Phenomena and exoplanet surfaces are artistic interpretations. The magnetar and black hole represent classes of objects. [Catalogue with sources](src/catalog.json).
+Four exoplanets join the collection. Look for the copper tones of TRAPPIST-1 e, turquoise shores on Kepler-186 f, incandescent bands on WASP-76 b and clouds on TOI-700 d. These surfaces are artistic interpretations. Orbital periods come from the [sourced catalogue](src/catalog.json). Sizes are compressed and sky charts are decorative.
 
 ## Privacy
 
-The widget stores its itinerary, optional city and journal locally. It uses the launcher's battery, saver, alarm, clock and installed apps for animation and shortcuts. Every 30 minutes it requests temperature from wttr.in by IP estimation, or sends a city if set. Choosing location sends coordinates rounded to one decimal place after permission. All weather requests expose your IP to wttr.in. The web preview uses browser local storage with no GPS access, weather requests or analytics scripts.
+The widget stores your selected object, sky preferences and optional city locally. It uses the launcher's battery, saver, alarm, clock and installed apps for animation and shortcuts. Every 30 minutes it requests temperature from wttr.in by IP estimation, or sends a city if set. Choosing location sends coordinates rounded to one decimal place after permission. All weather requests expose your IP to wttr.in. The web preview uses browser local storage with no GPS access, weather requests or analytics scripts.
 
 ## Build and checks
 

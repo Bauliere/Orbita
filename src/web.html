@@ -30,8 +30,8 @@ h1{margin:0;line-height:0}#logo{width:min(93%,387px);height:auto;image-rendering
 .screen{padding:1.65%;background:#2b2940;border:3px solid #16132e;box-shadow:0 3px #fff3e0,0 -3px #b0a0a4;border-radius:11px}
 .tile{background:#090b1c;overflow:hidden;border-radius:3px}
 .viewport{position:relative;width:100%;aspect-ratio:1.2;overflow:hidden;background-size:contain;background-repeat:no-repeat;background-position:center}
-#sky{width:100%;height:100%;touch-action:none;display:block;image-rendering:pixelated;cursor:grab}#sky:active{cursor:grabbing}
-#counter{position:absolute;top:3px;right:2px;padding:10px 12px;font:600 14px var(--mono);letter-spacing:1px;color:#d1dfff;text-shadow:0 1px 4px #050918}
+#sky{width:100%;height:100%;touch-action:none;display:block;user-select:none;cursor:grab}#sky:active{cursor:grabbing}
+#counter{position:absolute;top:4px;right:4px;padding:9px 10px;background:#050918ad;border-radius:8px;font:600 14px var(--mono);letter-spacing:1px;color:#d1dfff;text-shadow:0 1px 4px #050918}
 #counter svg{width:14px;height:14px}#counter:hover{color:var(--a)}
 #title{position:absolute;bottom:0;left:0;text-align:center;width:100%;padding:12% 2% 4.5%;pointer-events:none;background:linear-gradient(transparent,#060918f5 74%);container-type:inline-size}
 #title strong{display:block;font-size:clamp(16px,6.45cqw,33px);letter-spacing:.18em;text-transform:uppercase;line-height:1.12;color:#fff6e4;font-weight:570}
@@ -110,7 +110,7 @@ nav{border-bottom:1px solid #393958;margin-bottom:15px}nav button{padding:10px 0
 #skylist img{image-rendering:pixelated;display:block;width:100%;aspect-ratio:1.5;object-fit:cover;object-position:50% 23%}
 #looks img,#atlas img{background-size:cover}
 .logrow:disabled{color:#a3a1c1;cursor:default}
-nav{justify-content:space-between;gap:4px}
+nav{justify-content:space-between;gap:4px}nav button{flex:1}
 nav button{min-height:40px}
 #name{overflow-wrap:anywhere}
 #title .wide{font-size:4.15cqw;letter-spacing:.08em}
@@ -143,13 +143,12 @@ nav button{min-height:40px}
 <div class="row"><button id="browse"><span data-i="atlas"></span> ↗</button><button id="nd"><span data-i="next"></span> →</button></div>
 <div id="looks"></div>
 <div class="knobs"><label><select id="destination"></select></label><label><select id="effect"></select></label></div>
-<div class="links"><a id="get" href="https://github.com/Bauliere/Orbita/releases/download/v0.7.0/Orbita.owl"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span data-i="download"></span></a><button id="how"><i>?</i><span></span></button></div>
+<div class="links"><a id="get" href="https://github.com/Bauliere/Orbita/releases/download/v0.8.0/Orbita.owl"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span data-i="download"></span></a><button id="how"><i>?</i><span></span></button></div>
 </section>
 </main>
 <dialog id="explore">
 <div class="meta"><h2 id="name"></h2><button class="close">×</button></div>
-<div class="actions"><button id="replay" data-i="replay"></button><button id="pin"><span></span></button><button id="resume" data-i="resume"></button></div>
-<nav><button data-i="atlas"></button><button data-i="events"></button><button data-i="journal"></button><button data-i="backdrop"></button></nav>
+<nav><button data-i="atlas"></button><button data-i="backdrop"></button></nav>
 <div id="pairing"><button id="currentSky" type="button"></button><button id="mixPair"><svg viewBox="0 0 24 24"><path d="M3 6h2c7 0 7 12 14 12h2m-3-3 3 3-3 3M3 18h2q2 0 4-3m5-6q2-3 5-3h2l-3-3m3 3-3 3"/></svg><span data-i="pair"></span></button></div>
 <div id="skies" hidden>
 <div class="sky-actions"><button id="randomSky" aria-pressed="false"><i></i><span data-i="randSky"></span></button><button id="resetSky" data-i="resetSky"></button></div>
@@ -157,7 +156,7 @@ nav button{min-height:40px}
 <p id="skyName" role="status"></p>
 <div id="skylist"></div>
 </div>
-<div id="atlas"></div><div id="events" hidden></div><div id="log" hidden></div>
+<div id="atlas"></div>
 <p id="desc"></p>
 <div id="details"><p id="fact"></p><div id="diam"></div><a id="source" target="_blank" rel="noopener noreferrer"><span data-i="reference"></span> ↗</a></div>
 </dialog>
@@ -165,6 +164,6 @@ nav button{min-height:40px}
 <div class="meta"><h2></h2><button class="close">×</button></div>
 <p data-i="info"></p><p id="instructions"></p><p data-i="guide"></p>
 <p data-i="install"></p><p data-i="data"></p>
-<a hidden id="backup" href="https://github.com/Bauliere/Orbita/releases/download/v0.7.0/Orbita.owl" data-i="download"></a>
+<a hidden id="backup" href="https://github.com/Bauliere/Orbita/releases/download/v0.8.0/Orbita.owl" data-i="download"></a>
 </dialog>
 <script>/*BUILD*/</script></body></html>

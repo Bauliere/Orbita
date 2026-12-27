@@ -1,9 +1,9 @@
 {
   "widgets": {
     "bauliere/orbita": {
-      "description": "Gira Saturno, observa auroras en la Tierra o visita los Pilares de la Creación. Explora 25 destinos y 12 fondos con viaje diario, bitácora y accesos al reloj, clima y calendario.",
+      "description": "Gira la Tierra con el dedo o mira cómo se alinean dos soles sobre Kepler-16b. Combina 29 astros y 13 fondos con accesos al reloj, clima y calendario.",
       "source": {
-        "description": "Spin Saturn, watch auroras on Earth or visit the Pillars of Creation. Discover a new view each day with 25 destinations, 12 skies, a logbook and shortcuts to your clock, weather and calendar."
+        "description": "Spin Earth with a swipe or watch two suns align over Kepler-16b. Pair 29 celestial objects with 13 skies and keep your clock, weather and calendar within reach."
       }
     }
   }

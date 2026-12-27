@@ -3,7 +3,7 @@ uniform float skyId;
 uniform float4 scene; // id, nominal radius, camera longitude, camera latitude
 uniform float4 timing; // visible time, title clock, phenomenon, phase
 uniform float4 solar; // longitude, declination, lunar phase, local night
-uniform float4 sensor; // marker longitude/latitude, charging, touch impulse
+uniform float4 sensor; // marker longitude/latitude, charging, reserved
 float h21(float2 p){
   float3 u=fract(float3(p.xyx)*float3(.1031,.1030,.0973));
   u+=dot(u,u.yzx+33.33);

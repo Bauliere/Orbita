@@ -12,8 +12,8 @@ public final class OrbitSmoke implements Host {
     private static final Json JSON = Json.INSTANCE;
     private static final Value NONE = Null.INSTANCE;
     private static final List<String> WATCH = List.of(
-        "dayKey", "id", "bodyName", "pinned", "picked", "arrival", "visited", "seenEvents",
-        "allowed", "skyTab", "sky", "mixSkies", "mySkies", "kind", "fake");
+        "dayKey", "id", "bodyName", "pinned", "picked", "arrival", "angle", "pitch", "held", "spin",
+        "allowed", "phase", "sky", "mixSkies", "mySkies", "kind", "globe");
     private final Program program;
     private final Env root = Env.Companion.root(this);
     private final Budget budget = System.getProperty("orbit.steps") == null
@@ -21,6 +21,7 @@ public final class OrbitSmoke implements Host {
     private final List<Value> calls = new ArrayList<>();
     private final List<Value> texts = new ArrayList<>();
     private final List<Tap> taps = new ArrayList<>();
+    private final Map<String,Tap> gestures = new HashMap<>();
     private record Tap(Action action, Env scope) {}
     private final Map<String,Integer> slots = new HashMap<>();
     private final Map<Integer,Value> cells = new HashMap<>();
@@ -51,7 +52,7 @@ public final class OrbitSmoke implements Host {
         if (program.getTriggers().stream().noneMatch(t -> t.getKind() == TriggerKind.FRAME))
             throw new AssertionError("Expected an every frame action");
         for (String name : WATCH) slot(name);
-        for (String name : List.of("pinned", "picked", "visited", "seenEvents", "mySkies", "mixSkies")) {
+        for (String name : List.of("pinned", "picked", "mySkies", "mixSkies")) {
             if (!(global(name) instanceof Global.State s) || !s.getPersist())
                 throw new AssertionError("Expected persistent state: " + name);
         }
@@ -114,6 +115,10 @@ public final class OrbitSmoke implements Host {
                 if (element.getKind().equals("Text")) texts.add(props.get("text"));
                 if (element.getKind().equals("Image") && props.get("src") == NONE)
                     throw new AssertionError("Missing image asset");
+                for (String key : List.of("onDrag","onDragEnd")) {
+                    Action h = element.getHandlers().get(key);
+                    if(h!=null)gestures.put(key,new Tap(h,env));
+                }
                 Action tap = element.getHandlers().get("onTap");
                 if (tap != null) taps.add(new Tap(tap, env));
                 Env scope = element.getKind().equals("Canvas")
@@ -128,7 +133,7 @@ public final class OrbitSmoke implements Host {
     }
 
     private void render(boolean screen, Value tap) {
-        taps.clear();
+        taps.clear(); gestures.clear();
         texts.clear();
         invalidate();
         budget.run(() -> {
@@ -195,6 +200,12 @@ public final class OrbitSmoke implements Host {
             render(ValueKt.text(request.get("render")).equals("screen"), request.get("tap"));
             watch.put("texts", new Lst(texts));
             watch.put("calls", new Lst(calls));
+            if(request.containsKey("gesture")) {
+                Tap target=gestures.get(ValueKt.text(request.get("gesture")));
+                List<Value> params=target.action.getParams().stream().map(k->request.getOrDefault(k, number(0))).toList();
+                budget.run(()->target.action.getRun().invoke(target.scope,params));
+                invalidate();
+            }
             watch.put("taps", number(taps.size()));
             for (String name : List.of("panel", "tempLabel", "timeLabel", "dateLabel"))
                 watch.put(name, budget.run(() -> read(slot(name))));

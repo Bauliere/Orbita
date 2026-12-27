@@ -200,6 +200,29 @@ float3 surfaceColor(float id, float3 n, float lon, float lat, float L, float t, 
     paint = mix(float3(0.26, 0.29, 0.39), float3(0.99, 0.87, 0.65), matSat(band));
     float second = matSat(dot(n, float3(0.92, -0.24, 0.25)));
     glow = paint * float3(0.99, 0.47, 0.18) * floor(second * 5.0 + d) / 5.0;
+  } else if (id == 25.0) {
+    // TRAPPIST-1 e. A copper terminator and islands of frost.
+    float frost = smoothstep(.51,.61, .87*g + .24*detail + .31*abs(p.y)-.12);
+    paint = mix(float3(.68,.25,.13)*(.57+detail),float3(.89,.83,.78),frost);
+    glow = float3(.62,.13,.03)*pow(1.0-n.z,3.0);
+  } else if (id == 26.0) {
+    // Kepler-186 f. Turquoise basins bounded by mustard highlands.
+    float h = g+.26*detail;
+    paint = mix(float3(.018,.17,.19),float3(.06,.88,.65),smoothstep(.34,.61,h));
+    if(h>.59)paint=mix(float3(1.,.82,.36),float3(.45,.16,.12),smoothstep(.58,.95,h));
+    if(abs(lat)+detail*.31>1.24)paint=float3(.91,1.,.98);
+  } else if (id == 27.0) {
+    // WASP-76 b. A storm front curls through incandescent wind bands.
+    float front = sin(39.0*lat+6.0*g+1.7*detail+1.25*sin(4.0*p.z+t*.38));
+    float fire = smoothstep(-.35,.84,L+.28*front);
+    paint = mix(float3(.16,.09,.27),float3(1.,.64,.22),fire);
+    glow = mix(float3(.07,.04,.16),float3(1.,.26,.03),fire)*(.4+.24*front);
+  } else if (id == 28.0) {
+    // TOI-700 d. Pale spiral clouds above a cobalt ocean.
+    float swirl = matNoise(p+float3(.36*sin(9.*p.y+t*.1),.1*g,.2*detail),4.8);
+    paint = mix(float3(.04,.08,.44),float3(.31,.67,.99),g);
+    paint = mix(paint,float3(.97,.89,1.),smoothstep(.43,.73,swirl+.09*detail));
+    glow = float3(.18,.32,.72)*pow(1.-n.z,3.);
   }
   return clamp(matShade(paint, L, n.z, d) + glow, 0.0, 1.0);
 }

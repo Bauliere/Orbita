@@ -14,9 +14,9 @@ cat=json.loads(read('catalog.json'))
 N=len(cat)
 data['event']=json.loads(read('phenomena.json'))
 B=len(data['en']['skies'])
-assert B==len(data['es']['skies'])==12 and len(data['homeSky'])==N and all(0<=i<B for i in data['homeSky'])
-assert len(data['es']['labels'])==len(data['en']['labels'])==17
-assert set(sum(data['event'],[]))==set(range(17))
+assert B==len(data['es']['skies'])==13 and len(data['homeSky'])==N and all(0<=i<B for i in data['homeSky'])
+assert len(data['es']['labels'])==len(data['en']['labels'])==18
+assert set(sum(data['event'],[]))==set(range(18))
 # First entry is the signature. The final two are the rare sightings.
 assert all(len(row)==len(set(row)) and len(row)>2 and row[-2:]==[10,11] for row in data['event'])
 assert len(data['r'])==len(data['spin'])==len(data['event'])==N
@@ -81,10 +81,10 @@ def owl():
     diam=[int(row['diam'].split('km')[0].replace(' ', '') or 0) for row in cat]
     constants=''.join('  let '+key+' = '+js(a)+'\n' for key,a in [('radii',data['r']),('rates',data['spin']),('permitted',data['event']),('homeSky',data['homeSky']),('diameters',diam)])
     license='\n'.join(('  // '+line).rstrip() for line in read('../LICENSE').splitlines())
-    desc='Spin Saturn, watch auroras on Earth or visit the Pillars of Creation. Discover a new view each day with 25 destinations, 12 skies, a logbook and shortcuts to your clock, weather and calendar.'
+    desc='Spin Earth with a swipe or watch two suns align over Kepler-16b. Pair 29 celestial objects with 13 skies and keep your clock, weather and calendar within reach.'
     source=read('widget.template').replace('@STRINGS@',strings).replace('@ASSETS@',pics).replace('@SHADER@',shader).replace('@CONSTANTS@',constants).replace('@LICENSE@',license).replace('@DESC@',desc).replace('@DIGITS@',read('digits.txt').strip())
     (ROOT/'widgets/bauliere/orbita/widget.owl').write_text(source,encoding='utf-8',newline='\n')
-    tr={'widgets':{'bauliere/orbita':{'description':'Gira Saturno, observa auroras en la Tierra o visita los Pilares de la Creación. Explora 25 destinos y 12 fondos con viaje diario, bitácora y accesos al reloj, clima y calendario.','source':{'description':desc}}}}
+    tr={'widgets':{'bauliere/orbita':{'description':'Gira la Tierra con el dedo o mira cómo se alinean dos soles sobre Kepler-16b. Combina 29 astros y 13 fondos con accesos al reloj, clima y calendario.','source':{'description':desc}}}}
     (ROOT/'i18n/es.json').write_text(json.dumps(tr,ensure_ascii=False,indent=2)+'\n',encoding='utf-8',newline='\n')
 def web():
     pack={'en':words('en'),'es':words('es'),'cards':cat,'thumbs':assets,'backs':backs,'homeSky':data['homeSky'],**{key:data[key] for key in ['r','spin','event']}}

@@ -79,6 +79,10 @@ void main() {
   const [sizeLoc, sceneLoc, timingLoc, solarLoc, sensorLoc] =
     ["size", "scene", "timing", "solar", "sensor"].map(name => gl.getUniformLocation(program, name));
   return function draw(scene, timing, solar, sensor, skyId) {
+    const bounds=canvas.getBoundingClientRect();
+    const scale=Math.min(devicePixelRatio||1,2,780/Math.max(1,bounds.width,bounds.height));
+    const width=Math.max(1,Math.round(bounds.width*scale)),height=Math.max(1,Math.round(bounds.height*scale));
+    if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
     const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
     if (!w || !h) return;
     gl.viewport(0, 0, w, h);

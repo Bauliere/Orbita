@@ -248,5 +248,45 @@
     "en2": "A pulsar beats at its heart",
     "diam": "",
     "ref": "https://science.nasa.gov/missions/hubble/the-crab-nebula/"
+  },
+  {
+    "es": "TRAPPIST-1 e",
+    "en": "TRAPPIST-1 e",
+    "es1": "Órbita de 6.1 días",
+    "en1": "6.1 days per orbit",
+    "es2": "Planeta rocoso · Estrella tipo M",
+    "en2": "Rocky planet · M-type star",
+    "diam": "",
+    "ref": "https://science.nasa.gov/exoplanet-catalog/trappist-1-e/"
+  },
+  {
+    "es": "Kepler-186 f",
+    "en": "Kepler-186 f",
+    "es1": "Órbita de 129.9 días",
+    "en1": "129.9 days per orbit",
+    "es2": "Supertierra · Estrella tipo M",
+    "en2": "Super-Earth · M-type star",
+    "diam": "",
+    "ref": "https://science.nasa.gov/exoplanet-catalog/kepler-186-f/"
+  },
+  {
+    "es": "WASP-76 b",
+    "en": "WASP-76 b",
+    "es1": "Órbita de 1.8 días",
+    "en1": "1.8 days per orbit",
+    "es2": "Gigante gaseoso · Estrella tipo F",
+    "en2": "Gas giant · F-type star",
+    "diam": "",
+    "ref": "https://science.nasa.gov/exoplanet-catalog/wasp-76-b/"
+  },
+  {
+    "es": "TOI-700 d",
+    "en": "TOI-700 d",
+    "es1": "Órbita de 37.4 días",
+    "en1": "37.4 days per orbit",
+    "es2": "Supertierra · Estrella tipo M",
+    "en2": "Super-Earth · M-type star",
+    "diam": "",
+    "ref": "https://science.nasa.gov/exoplanet-catalog/toi-700-d/"
   }
 ]

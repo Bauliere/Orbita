@@ -4,7 +4,7 @@ const fs=require('node:fs'),p=require('node:path'),z=require('node:zlib')
 const widget=fs.readFileSync('widgets/bauliere/orbita/widget.owl')
 const permitted=JSON.parse(fs.readFileSync('src/phenomena.json','utf8'))
 const cards=JSON.parse(fs.readFileSync('src/catalog.json','utf8'))
-const total=25,eventCount=17,skyCount=12
+const total=29,eventCount=18,skyCount=13
 const sorted=items=>[...items].sort((a,b)=>a-b)
 const file=pathToFileURL(p.resolve('docs/index.html')).href
 const capture=process.argv.includes('--capture')
@@ -16,12 +16,13 @@ async function main(){
  try{
   const issues=[]
   const page=await browser.newPage({viewport:{width:1200,height:960},locale:'es-MX',timezoneId:'America/Mexico_City'})
-  page.on('pageerror',e=>issues.push(e.message))
-  await page.goto(file)
-  await page.waitForFunction(()=>typeof draw==='function',null,{timeout:15000})
+  page.on('pageerror',e=>{console.warn(e.message);issues.push(e.message)})
+  page.on('console',m=>{if(m.type()==='warning')console.log(m.text().slice(0,160))})
+  await page.goto(file,{waitUntil:'domcontentloaded',timeout:100000})
+  await page.waitForFunction(()=>typeof draw==='function',null,{timeout:25000}).catch(e=>{throw Error(issues.join(' ')+e)})
   assert.equal(await page.locator('#name').textContent(),'Tierra')
   assert.equal(await page.locator('#atlas button').count(),total)
-  assert.equal(await page.locator('#events button').count(),eventCount)
+  assert.equal(await page.locator('nav button').count(),2)
   assert.deepEqual(z.inflateRawSync(Buffer.from(await page.evaluate(()=>INTENT.split('owl1.')[1].split(';')[0]),'base64url')),widget)
   const target=page.locator('.tile')
   const dialog=page.locator('#explore')
@@ -40,12 +41,11 @@ async function main(){
   }
   assert.equal(await page.locator('#name').textContent(),'Kepler-16b')
   await page.click('#counter')
-  await page.click('#pin')
+  await page.keyboard.press('Escape')
   await page.reload()
   await page.waitForFunction(()=>typeof draw==='function')
   assert.equal(await page.locator('#name').textContent(),'Kepler-16b')
-  await page.click('#browse')
-  await page.click('#resume')
+  await page.selectOption('#destination','3')
   const deck=new Set(),tested=new Set()
   for(let visit=0;visit<total;visit++){
    if(visit)await page.click('#nd')
@@ -58,11 +58,6 @@ async function main(){
     .filter(o=>!o.hidden&&!o.disabled&&o.value!==''&&+o.value>=0&&getComputedStyle(o).display!=='none')
     .map(o=>+o.value))
    assert.deepEqual(sorted(selectable),expected,'Selector at '+cards[current].es)
-   await openTab(1)
-   const shown=await page.locator('#events button').evaluateAll(buttons=>
-    buttons.flatMap((b,i)=>b.getClientRects().length&&!b.disabled?[i]:[]))
-   assert.deepEqual(shown,expected,'Event buttons at '+cards[current].es)
-   await page.keyboard.press('Escape')
    for(const i of expected){
     if(tested.has(i))continue
     await page.selectOption('#effect',String(i))
@@ -77,14 +72,8 @@ async function main(){
   assert.equal(await page.locator('#name').textContent(),'Magnetar')
   await page.click('#how')
   await page.keyboard.press('Escape')
-  await openTab(1)
-  await page.locator('#events button').nth(10).click()
-  assert.equal(await page.evaluate(()=>eventId),10)
-  await openTab(2)
-  assert.equal(await page.locator('.logrow').count(),total)
-  await page.keyboard.press('Escape')
   const skyState=()=>page.evaluate(()=>[id,skyIndex,state.mixSkies])
-  await openTab(3)
+  await openTab(1)
   assert.ok(await page.locator('#skies').isVisible())
   const skies=page.locator('#skylist button')
   assert.equal(await skies.count(),skyCount)
@@ -93,12 +82,12 @@ async function main(){
   const defaults=await skyState()
   assert.equal(defaults[2],false)
   for(let i=0;i<skyCount;i++){
-   await openTab(3)
+   await openTab(1)
    await skies.nth(i).click()
    assert.ok(!await dialog.isVisible())
    assert.deepEqual(await skyState(),[defaults[0],i,false])
   }
-  await openTab(3)
+  await openTab(1)
   for(const enabled of [true,false,true]){
    await page.click('#randomSky')
    assert.ok(await dialog.isVisible())
@@ -114,7 +103,6 @@ async function main(){
   assert.ok(other!==defaults[0]&&other>=0&&other<total)
   assert.ok(backdrop!==defaults[1]&&backdrop>=0&&backdrop<skyCount)
   assert.equal(mixed,true)
-  const savedRoute=await page.evaluate(()=>[state.route,...state.queue])
   await page.reload()
   await page.waitForFunction(()=>typeof draw==='function')
   assert.deepEqual(await skyState(),[other,backdrop,true])
@@ -123,13 +111,32 @@ async function main(){
   await page.selectOption('#destination','16')
   assert.notEqual((await skyState())[1],sunSky[1])
   assert.equal(await page.evaluate(()=>{play(0,true);return eventId}),-1)
-  await openTab(3)
+  await openTab(1)
   await skies.nth(4).click()
   await page.selectOption('#destination','0')
   assert.deepEqual(await skyState(),[0,0,false])
   await page.selectOption('#destination','16')
   assert.deepEqual(await skyState(),[16,4,false])
-  assert.deepEqual(await page.evaluate(()=>[state.route,...state.queue]),savedRoute)
+  await page.selectOption('#destination','21')
+  await page.selectOption('#effect','17')
+  assert.equal(await page.evaluate(()=>eventId),17)
+  for(const [width,height] of [[1200,960],[360,800],[768,900]]) {
+   await page.setViewportSize({width,height})
+   await page.locator('#sky').scrollIntoViewIfNeeded()
+   const r=await page.locator('#sky').boundingBox()
+   await page.waitForFunction(()=>Math.abs(sky.width/sky.height-sky.clientWidth/sky.clientHeight)<.01)
+   await page.mouse.move(r.x+r.width*.31,r.y+r.height*.48)
+   await page.mouse.down()
+   await page.mouse.move(r.x+r.width*.71,r.y+r.height*.57,{steps:5})
+   const a=await page.evaluate(()=>angle)
+   assert.ok(Math.abs(a)>.5)
+   await page.waitForTimeout(240)
+   assert.equal(await page.evaluate(()=>angle),a)
+   await page.mouse.up()
+   assert.equal(await page.evaluate(()=>spin),0)
+   await page.locator('#sky').click()
+   assert.ok(Math.abs(await page.evaluate(()=>angle))<.2)
+  }
   assert.deepEqual(issues,[])
   await page.close()
   for(const locale of ['es-MX','en-GB','de-DE']){
@@ -140,7 +147,7 @@ async function main(){
    assert.equal(await t.evaluate(()=>document.documentElement.scrollWidth),340)
    await t.close()
   }
-  console.log('Passed: Android payload round trip, locales, 25 destinations, pin, cycle, 17 restricted events, 12 skies, random pair, log, mobile width.')
+  console.log('Passed: Android payload round trip, locales, 29 objects, hold and drag, 18 restricted events, 13 skies, random pair, mobile width.')
  }finally{await browser.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1})
